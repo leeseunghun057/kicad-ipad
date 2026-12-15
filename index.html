@@ -417,6 +417,32 @@ aside .head,#edtools,#edopts,#edmenu,#toolprog,#respanel .rhead,#respanel summar
   #swapbtn{bottom:auto;top:52px;left:8px;width:48px;height:48px}
 }
 @media (max-height:560px) and (max-width:960px){ aside{max-height:38vh} }
+
+/* ---- 넓은 화면 · Focus mode (iPad): only the drawing and the tools, everything else one tap away ---- */
+#fbar{display:none}
+body.focus{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)!important}
+body.focus #app{grid-template-columns:1fr!important;grid-template-rows:1fr!important;border:0!important}
+body.focus aside{position:fixed;left:0;top:0;bottom:0;width:min(320px,86vw);max-height:none!important;z-index:30;order:0;border:0;border-right:1px solid var(--ink);box-shadow:6px 0 28px rgba(20,20,20,.22);transform:translateX(-105%);transition:transform .18s ease;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+body.focus.aside-open aside{transform:none}
+body.focus aside .scroll{display:flex!important}
+body.focus .head::after{content:"닫기 ✕"!important;position:absolute;right:16px;top:50%;transform:translateY(-50%);font-family:var(--font-mono);font-size:10.5px;color:var(--ink-2)}
+body.focus .head{cursor:pointer;position:relative}
+body.focus #scrim{position:fixed;inset:0;z-index:29;background:rgba(20,20,20,.18)}
+body.focus:not(.aside-open) #scrim{display:none}
+body.focus #view>.bp-x,body.focus #coord{display:none!important}
+body.focus:not(.show-help) #manual-wrap{display:none}
+body.focus #fbar{display:flex;position:absolute;left:8px;top:8px;z-index:6;gap:4px}
+body.focus #fbar button{min-width:44px;min-height:44px;padding:0 10px;border:1px solid var(--ink);background:rgba(247,247,245,.94);font-size:17px;line-height:1;touch-action:manipulation}
+body.focus #fbar button.on{background:var(--ink);color:var(--paper)}
+body.focus #status{left:50%;top:8px;transform:translateX(-50%);max-width:min(560px,calc(100% - 260px));transition:opacity .4s}
+body.focus #status.quiet{opacity:0}
+body.focus #side-wrap{right:8px;top:8px;max-height:calc(100% - var(--edh,86px) - 16px)}
+body.focus #side-panel{max-height:calc(100% - 4px)}
+body.focus #edbar{left:6px;right:6px;bottom:6px;gap:4px}
+body.focus #view.ed #side-wrap{bottom:calc(var(--edh,86px) + 2px)}
+body.focus #edtools,body.focus #edopts{background:rgba(247,247,245,.93)}
+body.focus #edtools{padding:3px}
+body.focus #swapbtn{left:8px;bottom:calc(var(--edh,86px) + 8px)}
 </style>
 </head>
 <body>
@@ -503,6 +529,7 @@ aside .head,#edtools,#edopts,#edmenu,#toolprog,#respanel .rhead,#respanel summar
   <div id="tip"></div>
   <div id="mlabel"></div>
   <div id="coord"></div>
+  <div id="fbar"><button id="fb-menu" title="파일·도구 패널">☰</button><button id="fb-help" title="조작법">?</button><button id="fb-wide" class="on" title="넓은 화면 끄기">⤢</button></div>
 
   <div id="side-wrap">
     <button id="side-reopen" class="hidden" title="패널 펴기">LAYERS</button>
@@ -540,6 +567,7 @@ aside .head,#edtools,#edopts,#edmenu,#toolprog,#respanel .rhead,#respanel summar
   </div>
 </main>
 </div>
+<div id="scrim"></div>
 <script>
 // ===== vendor/clipper.js (Clipper 6.4.2, Angus Johnson, Boost Software License 1.0) =====
 /*******************************************************************************
@@ -8368,19 +8396,19 @@ KV.flag = function (node, name) { if (KV.has(node, name)) return true; var c = K
   KV.serializeNode = function (node, depth) { var out = [], r = rootOf(node); ser(node, out, r._ind || '\t', r._eol || '\n', depth || 0); return out.join(''); };
 
   // ---- transactions (undo / redo) ----
-  var TX = null;
+  var TX = null, GEN = 0;
   function snap(node) {
     if (TX && !TX.recs.has(node)) TX.recs.set(node, { items: node.slice(), m: node._m ? node._m.slice() : null, q: node._q ? node._q.slice() : null });
     if (!isNew(node) && !node._o) { scan(node); node._o = node.slice(); node._m = []; for (var i = 0; i < node.length; i++) node._m.push(i); }
-    node._d = true;
-    for (var p = node._p; p; p = p._p) p._dd = true;
+    node._d = true; node._g = ++GEN;
+    for (var p = node._p; p; p = p._p) { p._dd = true; p._g = GEN; }
   }
   function restore(node, r) {
     var cur = { items: node.slice(), m: node._m ? node._m.slice() : null, q: node._q ? node._q.slice() : null };
     node.length = 0; for (var i = 0; i < r.items.length; i++) { node.push(r.items[i]); if (r.items[i] instanceof Array) r.items[i]._p = node; }
     node._m = r.m; node._q = r.q;
     if (!node._m) delete node._m; if (!node._q) delete node._q;
-    node._d = true; for (var p = node._p; p; p = p._p) p._dd = true;
+    node._d = true; node._g = ++GEN; for (var p = node._p; p; p = p._p) { p._dd = true; p._g = GEN; }
     return cur;
   }
   KV.tx = {
@@ -8725,6 +8753,11 @@ KV.unzip = async function (buf, wanted) {
   }
   function upright(a) { a = ((a % 360) + 360) % 360; if (a > 90 && a < 270) a -= 180; else if (a >= 270) a -= 360; return a; }
 
+  // Footprint geometry cache: a footprint whose list (and every list inside it) is unchanged since the last
+  // build (KV.ed stamps changed lists and their parents with a new _g) is replayed from recorded Path2Ds
+  // with one addPath per layer group, instead of rebuilding every pad and line.
+  var FPC = typeof WeakMap === 'function' && typeof Path2D === 'function' && Path2D.prototype.addPath ? new WeakMap() : null;
+  KV.fpCacheStats = { hit: 0, miss: 0 };
   KV.releaseScratch = function () { var sc = KV._pcbScratch; if (sc) { sc.width = sc.height = 1; KV._pcbScratch = null; } };
   KV.buildPcb = function (root, fileName) {
     var G = {}, layerDefs = [], layerSet = {}, netTable = {}, i, j;
@@ -8740,11 +8773,20 @@ KV.unzip = async function (buf, wanted) {
       if (!g) { g = G[layer] = { T: new Tiles(), zfill: null, zline: null, texts: [], n: 0 }; if (!layerSet[layer]) { layerSet[layer] = true; layerDefs.push({ name: layer, alias: '' }); } }
       return g;
     }
-    function sPath(layer, w) {
-      var g = geo(layer); g.n++; return g.T.s(w, hx, hy, hr);
+    var REC = null; // footprint being recorded
+    function recPath(tgt, layer, kind, w) {
+      var key = tgt + '|' + layer + '|' + kind + '|' + (kind === 's' ? Math.round(w * 20000) : ''), gp = REC.map[key];
+      if (!gp) { gp = REC.map[key] = { tgt: tgt, layer: layer, kind: kind, w: w, path: new Path2D(), b: BB(), big: false }; REC.groups.push(gp); }
+      if (!(hr <= 16) || hx !== hx || hy !== hy) gp.big = true; else ext(gp.b, hx, hy, hr);
+      return gp.path;
     }
-    function fPath(layer) { var g = geo(layer); g.n++; return g.T.f(hx, hy, hr); }
-    function track(layer, x, y, m, fb) { ext(bbAll, x, y, m); if (layer === 'Edge.Cuts') ext(bbEdge, x, y, 0); if (fb) ext(fb, x, y, m); }
+    function sPath(layer, w) {
+      var g = geo(layer); g.n++; if (REC) { REC.counts[layer] = (REC.counts[layer] || 0) + 1; return recPath('G', layer, 's', w); } return g.T.s(w, hx, hy, hr);
+    }
+    function fPath(layer) { var g = geo(layer); g.n++; if (REC) { REC.counts[layer] = (REC.counts[layer] || 0) + 1; return recPath('G', layer, 'f', 0); } return g.T.f(hx, hy, hr); }
+    function holeF(name, T, x, y, rad) { if (REC) { hint(x, y, rad); return recPath(name, '', 'f', 0); } return T.f(x, y, rad); }
+    var HT = { holesAll: holesAll, holesPlated: holesPlated, holesNP: holesNP };
+    function track(layer, x, y, m, fb) { ext(bbAll, x, y, m); if (layer === 'Edge.Cuts') { ext(bbEdge, x, y, 0); if (REC) ext(REC.edge, x, y, 0); } if (fb) ext(fb, x, y, m); }
 
     // layer table
     var lt = child(root, 'layers');
@@ -8830,7 +8872,7 @@ KV.unzip = async function (buf, wanted) {
       if (isFp) ang = upright(ang);
       if (fp) str = String(str).replace(/\$\{REFERENCE\}/g, fp.ref).replace(/\$\{VALUE\}/g, fp.value);
       var t = { t: String(str), x: pos[0], y: pos[1], size: fx.h, ang: ang, hj: fx.hj, vj: fx.vj, mirror: fx.mirror, bold: fx.bold, italic: fx.italic, len: String(str).length };
-      for (var k = 0; k < layers.length; k++) { geo(layers[k]).texts.push(t); geo(layers[k]).n++; track(layers[k], pos[0], pos[1], fx.h, fp && fp.bb); }
+      for (var k = 0; k < layers.length; k++) { geo(layers[k]).texts.push(t); geo(layers[k]).n++; if (REC) REC.texts.push(layers[k], t); track(layers[k], pos[0], pos[1], fx.h, fp && fp.bb); }
     }
 
     function addPad(node, fp, tf) {
@@ -8861,7 +8903,7 @@ KV.unzip = async function (buf, wanted) {
       }
       if (dw > 0) {
         var hrad = Math.max(dw, dh) / 2 + 0.01;
-        stadium(holesAll.f(pos[0], pos[1], hrad), ptf, 0, 0, dw, dh); stadium((kind === 'np_thru_hole' ? holesNP : holesPlated).f(pos[0], pos[1], hrad), ptf, 0, 0, dw, dh); nHoles++;
+        stadium(holeF('holesAll', holesAll, pos[0], pos[1], hrad), ptf, 0, 0, dw, dh); stadium(kind === 'np_thru_hole' ? holeF('holesNP', holesNP, pos[0], pos[1], hrad) : holeF('holesPlated', holesPlated, pos[0], pos[1], hrad), ptf, 0, 0, dw, dh); nHoles++; if (REC) REC.nHoles++;
       }
     }
     function padShape(P, path, layer) {
@@ -8897,6 +8939,44 @@ KV.unzip = async function (buf, wanted) {
     }
 
     function addFootprint(node) {
+      var e = FPC && FPC.get(node), k2;
+      if (e && e.g === node._g && e.sig === fpSig) { KV.fpCacheStats.hit++; replayFp(e); return; }
+      var rec = null;
+      if (FPC) { for (k2 = 1; k2 < node.length; k2++) if (node[k2] instanceof Array && node[k2][0] === 'zone') break; if (k2 === node.length) rec = { g: node._g, sig: fpSig, map: {}, groups: [], texts: [], counts: {}, edge: BB(), nHoles: 0, fp: null }; }
+      if (!rec) { buildFp(node); return; }
+      KV.fpCacheStats.miss++;
+      REC = rec;
+      try { buildFp(node); } finally { REC = null; }
+      rec.fp = fps.pop(); pads.length -= rec.fp.pads.length; nHoles -= rec.nHoles;
+      for (k2 = 0; k2 < rec.texts.length; k2 += 2) { var tl = geo(rec.texts[k2]).texts; tl.pop(); geo(rec.texts[k2]).n--; }
+      for (var Ln in rec.counts) geo(Ln).n -= rec.counts[Ln];
+      for (k2 = 0; k2 < rec.fp.pads.length; k2++) { var nn2 = rec.fp.pads[k2].net; if (nn2) nets[nn2].pads--; }
+      rec.map = null;
+      FPC.set(node, rec);
+      replayFp(rec);
+    }
+    function replayFp(e) {
+      var src = e.fp, fp = {}, k, key;
+      for (key in src) fp[key] = src[key];
+      fp.bb = src.bb.slice(); fp.pads = [];
+      for (k = 0; k < src.pads.length; k++) {
+        var P = {}, S0 = src.pads[k]; for (key in S0) P[key] = S0[key]; P.fp = fp; fp.pads.push(P); pads.push(P);
+        if (P.net) (nets[P.net] || (nets[P.net] = { pads: 0, len: 0 })).pads++;
+      }
+      for (k = 0; k < e.groups.length; k++) {
+        var gp = e.groups[k], b = gp.b, T, cx = NaN, cy = NaN, r = Infinity;
+        if (!gp.big && bbOk(b)) { cx = (b[0] + b[2]) / 2; cy = (b[1] + b[3]) / 2; r = Math.hypot(b[2] - b[0], b[3] - b[1]) / 2; }
+        if (gp.tgt === 'G') { var g = geo(gp.layer); T = g.T; (gp.kind === 's' ? T.s(gp.w, cx, cy, r) : T.f(cx, cy, r)).addPath(gp.path); }
+        else HT[gp.tgt].f(cx, cy, r).addPath(gp.path);
+      }
+      for (k = 0; k < e.texts.length; k += 2) { var gt = geo(e.texts[k]); gt.texts.push(e.texts[k + 1]); }
+      for (var L in e.counts) geo(L).n += e.counts[L];
+      nHoles += e.nHoles;
+      if (bbOk(fp.bb)) { ext(bbAll, fp.bb[0], fp.bb[1], 0); ext(bbAll, fp.bb[2], fp.bb[3], 0); }
+      if (bbOk(e.edge)) { ext(bbEdge, e.edge[0], e.edge[1], 0); ext(bbEdge, e.edge[2], e.edge[3], 0); }
+      fps.push(fp);
+    }
+    function buildFp(node) {
       var at = child(node, 'at') || ['at', 0, 0, 0], ang = typeof at[3] === 'number' ? at[3] : 0, tf = new Tf(at[1] || 0, at[2] || 0, ang);
       var fp = { node: node, ref: '', value: '', lib: typeof node[1] === 'string' ? node[1] : '', x: tf.x, y: tf.y, ang: ang, layer: KV.val(node, 'layer', ''), bb: BB(), pads: [], props: [], sheet: KV.val(node, 'sheetname', '') };
       var k, c, props = [];
@@ -8956,6 +9036,7 @@ KV.unzip = async function (buf, wanted) {
 
     // ---- walk the board ----
     for (i = 1; i < root.length; i++) { var nn = root[i]; if (nn instanceof Array && nn[0] === 'net' && typeof nn[1] === 'number') netTable[nn[1]] = String(nn[2] === undefined ? '' : nn[2]); }
+    var fpSig = layerDefs.map(function (l) { return l.name; }).join(',') + '#' + Object.keys(netTable).map(function (k) { return k + '=' + netTable[k]; }).join('\u0001');
     for (i = 1; i < root.length; i++) {
       var n = root[i]; if (!(n instanceof Array)) continue;
       switch (n[0]) {
@@ -10891,7 +10972,9 @@ KV.unzip = async function (buf, wanted) {
     // build(doc) -> { items, cluster(i), nets: {name: {clusters:[[item idx]], pads}}, rats: [{a:[x,y], b:[x,y], net}], unrouted }
     build: function (doc, opts) {
       opts = opts || {};
-      var items = G.copper(doc, { zones: opts.zones !== false }), n = items.length, uf = new UF(n), grid = new G.Grid(2), i;
+      var items = G.copper(doc, { zones: opts.zones !== false });
+      if (opts.net != null) items = items.filter(function (it) { return it.net === opts.net; }); // one net only (route highlight)
+      var n = items.length, uf = new UF(n), grid = new G.Grid(2), i;
       // same source on several layers (through-hole pad, via) is one item
       var bySrc = new Map();
       for (i = 0; i < n; i++) { var s = items[i].src, j = bySrc.get(s); if (j == null) bySrc.set(s, i); else uf.u(i, j); }
@@ -19854,6 +19937,7 @@ if (!KV.worker) {
       S.layer = l.layer;
       return preview(null, { ok: true });
     };
+    api.setWidth = function (w) { if (w > 0) S.w = w; return S.w; }
     api.state = function () { var l = S.legs[S.legs.length - 1]; return { net: S.net, layer: S.layer, width: S.w, legs: S.legs.length, tip: tip(), done: S.done, mode: S.mode, lastLeg: l && l.pts ? l.pts.slice() : null, lastVia: !!(l && l.via) }; };
     api.finish = function () {
       if (S.head && S.head.ok && S.head.pts.length > 1) commit();
@@ -26592,6 +26676,91 @@ if (!KV.worker) {
     }
   }
   function switchLayer() { routeVia(null); }
+  // While routing: what this net still has to reach (KiCad's ratsnest of the routed net and its dynamic ratsnest).
+  // The pads of the net's other islands are outlined, the net's ratsnest lines are drawn, and a bold line runs
+  // from the head to the nearest point of an island it is not joined to yet.
+  function routeTargets(rt, ctx, v, P, dark) {
+    var tg = rt.tg;
+    if (tg === undefined) {
+      tg = rt.tg = null;
+      var net = rt.info && rt.info.net;
+      if (net && KV.Conn && !rt.s.state().diffPair) {
+        try {
+          var C = KV.Conn.build(S.cur, { net: net, zones: true }), nn = C.nets[net], sx = rt.info.x, sy = rt.info.y;
+          if (nn && nn.clusters.length) {
+            var best = null, bd = Infinity;
+            nn.clusters.forEach(function (c) {
+              c.anchors.forEach(function (a) { var d = Math.hypot(a[0] - sx, a[1] - sy); if (d < bd) { bd = d; best = c; } });
+              c.items.forEach(function (k) { var it = C.items[k]; if (it.kind === 'pad' && Math.hypot(it.src.x - sx, it.src.y - sy) <= Math.max(it.src.w, it.src.h) / 2 + 1e-6 && bd > 0) { bd = 0; best = c; } });
+            });
+            if (bd > 0.6) best = null; // started in the open: every island is a target
+            var pads = [], anchors = [], seen = new Set();
+            nn.clusters.forEach(function (c) {
+              if (c === best) return;
+              var hasPad = false;
+              c.items.forEach(function (k) { var it = C.items[k]; if (it.kind === 'pad' && !seen.has(it.src)) { seen.add(it.src); pads.push(it.src); hasPad = true; } });
+              if (hasPad || c.items.some(function (k) { return C.items[k].kind !== 'track'; })) c.anchors.forEach(function (a) { anchors.push(a); });
+            });
+            tg = rt.tg = { net: net, pads: pads, anchors: anchors, rats: C.rats };
+          }
+        } catch (err) { console.error(err); }
+      }
+    }
+    if (!tg || !tg.anchors.length) return;
+    var col = dark ? '#4FC3F7' : '#0A6CFF', i;
+    ctx.save();
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineCap = 'round';
+    // ratsnest of this net
+    ctx.globalAlpha = 0.75; ctx.lineWidth = 1.25; ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    tg.rats.forEach(function (r) { var a = P(r.a[0], r.a[1]), b = P(r.b[0], r.b[1]); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); });
+    ctx.stroke(); ctx.setLineDash([]);
+    // pads still to reach
+    var pulse = 0.85;
+    tg.pads.forEach(function (pd) {
+      var hw = pd.w / 2 + 0.12, hh = (pd.h || pd.w) / 2 + 0.12, tf = pd.ptf, q;
+      if (!tf || pd.shape === 'circle') { var c = P(pd.x, pd.y); q = null; ctx.globalAlpha = 0.22; ctx.beginPath(); ctx.arc(c[0], c[1], Math.max(hw * v.scale, 5), 0, 6.2832); ctx.fill(); ctx.globalAlpha = pulse; ctx.lineWidth = 2.5; ctx.stroke(); return; }
+      q = [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(function (o) { var w = tf.p(pd.ox + o[0], pd.oy + o[1]); return P(w[0], w[1]); });
+      ctx.beginPath(); q.forEach(function (o, k) { if (k) ctx.lineTo(o[0], o[1]); else ctx.moveTo(o[0], o[1]); }); ctx.closePath();
+      ctx.globalAlpha = 0.22; ctx.fill(); ctx.globalAlpha = pulse; ctx.lineWidth = 2.5; ctx.stroke();
+    });
+    // dynamic ratsnest: head end -> nearest point still to reach
+    var hs = rt.res && rt.res.segs ? rt.res.segs.filter(function (q2) { return q2.head; }) : [], tip = hs.length ? [hs[hs.length - 1].x2, hs[hs.length - 1].y2] : rt.s.state().tip;
+    if (tip) {
+      var bd2 = Infinity, ba = null;
+      for (i = 0; i < tg.anchors.length; i++) { var a2 = tg.anchors[i], d2 = (a2[0] - tip[0]) * (a2[0] - tip[0]) + (a2[1] - tip[1]) * (a2[1] - tip[1]); if (d2 < bd2) { bd2 = d2; ba = a2; } }
+      if (ba && bd2 > 1e-6) {
+        var s0 = P(tip[0], tip[1]), s1 = P(ba[0], ba[1]);
+        ctx.globalAlpha = 0.95; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(s0[0], s0[1]); ctx.lineTo(s1[0], s1[1]); ctx.stroke();
+        ctx.beginPath(); ctx.arc(s1[0], s1[1], 5, 0, 6.2832); ctx.fill();
+      }
+    }
+    ctx.restore();
+    rt.tgShown = { pads: tg.pads.length, rats: tg.rats.length };
+  }
+  // track width: the next route, and the route being drawn when the router can change it (whole unfinished route)
+  function routeWidth(v) {
+    v = +v; if (!(v > 0)) return false;
+    ES.pcb.width = v; ES.pcb.widthSet = true;
+    var rt = ES.rt;
+    if (rt && rt.s.setWidth) {
+      rt.s.setWidth(v);
+      var hs = rt.res && rt.res.segs ? rt.res.segs.filter(function (q) { return q.head; }) : [], end = hs.length ? [hs[hs.length - 1].x2, hs[hs.length - 1].y2] : null;
+      if (end) routeMove(end); else UI.render();
+      status('배선 폭 ' + fmt(v) + ' mm');
+    } else status(rt ? '폭은 다음 배선부터 ' + fmt(v) + ' mm' : '배선 폭 ' + fmt(v) + ' mm');
+    buildBar();
+    return true;
+  }
+  // widths to offer: the board setup's track width list (.kicad_pro), the net classes, the current one, and common sizes
+  function trackWidths() {
+    var out = [], add = function (w) { w = +w; if (w > 0 && w < 20) { w = Math.round(w * 1e4) / 1e4; if (out.indexOf(w) < 0) out.push(w); } };
+    try { var pro = proDru()[0]; if (pro) { var j = JSON.parse(pro), ds = j && j.board && j.board.design_settings; (ds && ds.track_widths || []).forEach(add); } } catch (err) { /* no project */ }
+    try { var R = routeRules(); if (R && R.classes) Object.keys(R.classes).forEach(function (k) { add(R.classes[k].track_width); }); } catch (err) { /* */ }
+    add(ES.rt ? ES.rt.s.state().width : ES.pcb.width);
+    if (out.length < 6) [0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.8, 1].forEach(function (w) { if (out.length < 8) add(w); });
+    return out.sort(function (a, b) { return a - b; });
+  }
 
   // ---------- symbols ----------
   function allLibs() {
@@ -26958,6 +27127,7 @@ if (!KV.worker) {
       (res.vias || []).forEach(function (q) { var c = P(q.x, q.y); ctx.fillStyle = dark ? '#e6e6e6' : '#3c3c3c'; ctx.strokeStyle = ink; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(c[0], c[1], Math.max(q.size * v.scale / 2, 4), 0, 6.2832); ctx.fill(); ctx.stroke(); ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(c[0], c[1], Math.max(q.drill * v.scale / 2, 1.5), 0, 6.2832); ctx.fill(); });
     }
     if (ES.rt) {
+      routeTargets(ES.rt, ctx, v, P, dark);
       routePreview(ES.rt.res, null);
       var tip = ES.rt.s.state().tip;
       if (tip) { var ts = P(tip[0], tip[1]); ctx.strokeStyle = MARK; ctx.lineWidth = 1.5; ctx.strokeRect(Math.round(ts[0]) - 6.5, Math.round(ts[1]) - 6.5, 13, 13); }
@@ -27469,7 +27639,7 @@ if (!KV.worker) {
   EDIT.dialog = dialog; EDIT.button = button; EDIT.ask = ask; EDIT.curRec = curRec; EDIT.refresh = refresh; EDIT.download = download; EDIT.buildBar = buildBar;
   EDIT.snapPt = snapPt; EDIT.gridOrigin = gridOrg; EDIT.isLocked = isLocked; EDIT.center = center; EDIT.itemsOf = itemsOf; EDIT.withGroups = withGroups; EDIT.selNodes = selNodes; EDIT.cancelDraft = cancelDraft; EDIT.isFpEdit = function () { return !!fpEd(); }; EDIT.isSymEdit = function () { return !!symEd(); };
   EDIT.routeRules = routeRules; EDIT.proDru = proDru;
-  EDIT.route = { start: routeStart, move: routeMove, fix: routeFix, finish: routeFinish, cancel: routeCancel, via: routeVia, undoLeg: routeUndoLeg };
+  EDIT.route = { start: routeStart, move: routeMove, fix: routeFix, finish: routeFinish, cancel: routeCancel, via: routeVia, undoLeg: routeUndoLeg, width: routeWidth, widths: trackWidths };
   EDIT.toolLabel = function (t) {
     var ks = Object.keys(btnEls);
     for (var i = 0; i < ks.length; i++) { var o = btnEls[ks[i]]; if (o.b.tool === t) return String(o.el.textContent || '').split(' · ')[0].trim() || t; }
@@ -31109,6 +31279,68 @@ if (!KV.worker) {
 })();
 }
 
+// ===== focus.js =====
+if (!KV.worker) {
+// Focus mode for the iPad: the drawing gets the whole screen. The file/tool panel becomes a drawer (☰),
+// the controls card (?) and the corner marks / coordinates are hidden, the layer panel starts folded,
+// and the status line fades a few seconds after each message. On by default in the native app and on
+// touch-first screens; ⤢ turns it off (remembered on this device).
+(function () {
+  'use strict';
+  var V = window.KiCadViewer; if (!V || !document.getElementById('fbar')) return;
+  var KV = V.KV, body = document.body, $ = function (id) { return document.getElementById(id); };
+  var native = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.kvNative);
+  var coarse = !!(window.matchMedia && window.matchMedia('(pointer:coarse)').matches);
+  var saved = null; try { saved = localStorage.getItem('kv.focus'); } catch (x) { /* private mode */ }
+  var on = saved === '1' || (saved !== '0' && (native || coarse));
+  function set(v, keep) {
+    on = !!v;
+    body.classList.toggle('focus', on);
+    $('fb-wide').classList.toggle('on', on);
+    if (!on) { body.classList.remove('aside-open'); body.classList.remove('show-help'); }
+    if (!keep) try { localStorage.setItem('kv.focus', on ? '1' : '0'); } catch (x) { /* */ }
+    if (on) foldLayers();
+    window.dispatchEvent(new Event('resize'));
+  }
+  var folded = false;
+  function foldLayers() {
+    if (folded) return; folded = true;
+    var c = $('side-close'); if (c && !$('side-panel').classList.contains('hidden')) c.click();
+  }
+  $('fb-menu').onclick = function () { body.classList.toggle('aside-open'); };
+  $('fb-help').onclick = function () {
+    var h = body.classList.toggle('show-help'); this.classList.toggle('on', h);
+    if (h) { var r = $('manual-reopen'); if (r && !r.classList.contains('hidden')) r.click(); }
+  };
+  $('fb-wide').onclick = function () { set(!on); };
+  $('scrim').onclick = function () { body.classList.remove('aside-open'); };
+  var head = document.querySelector('aside .head');
+  if (head) head.addEventListener('click', function () { if (on && window.innerWidth > 960) body.classList.remove('aside-open'); });
+  // close the drawer once a file is opened from it or a tool button in it was used
+  var aside = document.querySelector('aside');
+  if (aside) aside.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('button'); if (!on || !b || b.closest('.head')) return;
+    setTimeout(function () { if (!$('edlg') && !document.querySelector('#edlg')) body.classList.remove('aside-open'); }, 250);
+  });
+  var f = $('file'); if (f) f.addEventListener('change', function () { body.classList.remove('aside-open'); });
+  // status: fade after a few seconds unless it is an error or work in progress
+  var st = $('status'), timer = 0;
+  function quiet() {
+    clearTimeout(timer); if (st.classList.contains('quiet')) st.classList.remove('quiet');
+    if (!on) return;
+    var cls = st.className.replace('quiet', '').trim();
+    if (cls === 'busy' || cls === 'load') return;
+    timer = setTimeout(function () { st.classList.add('quiet'); }, cls === 'err' ? 7000 : 3500);
+  }
+  if (window.MutationObserver) new MutationObserver(quiet).observe($('stxt'), { childList: true, characterData: true, subtree: true });
+  var lastCls = null;
+  if (window.MutationObserver) new MutationObserver(function () { var c = st.className.replace('quiet', '').trim(); if (c !== lastCls) { lastCls = c; quiet(); } }).observe(st, { attributes: true, attributeFilter: ['class'] });
+  KV.focus = { set: set, on: function () { return on; } };
+  set(on, true);
+  quiet();
+})();
+}
+
 // ===== native.js =====
 if (!KV.worker) {
 // ---------- native iPad shell (ios/): Apple Pencil double tap / squeeze, saving through the share sheet, files opened from Files ----------
@@ -31150,11 +31382,11 @@ if (!KV.worker) {
     }
     return aClick.apply(this, arguments);
   };
-  // Apple Pencil: double tap = previous tool (the ⇄ button); squeeze (Pencil Pro) = a tool palette where the Pencil is
+  // Apple Pencil: double tap = chooser (layer flip, via, width, previous tool); squeeze (Pencil Pro) = a tool palette where the Pencil is
   window.KV_pencil = function (kind, x, y) {
     if (!EDIT || !UI || !UI.S.cur) return 'no-doc';
-    if (kind === 'tap') { closePalette(); EDIT.prevTool(); if (KV.TOOLS && KV.TOOLS.syncSwap) KV.TOOLS.syncSwap(); return 'tool:' + EDIT.state.tool; }
-    if (kind === 'squeeze') { return togglePalette(x, y); }
+    if (kind === 'tap') { closePalette(); return toggleChooser(x, y); }
+    if (kind === 'squeeze') { closeChooser(); return togglePalette(x, y); }
     return 'unknown';
   };
   // ---- squeeze palette: the edit toolbar's own buttons (so it always matches PCB / schematic / editors), plus undo / redo ----
@@ -31195,7 +31427,84 @@ if (!KV.worker) {
     pal.style.top = Math.max(8, Math.min(H - h - 8, py - h - 24 > 8 ? py - h - 24 : py + 24)) + 'px';
     return 'palette:' + (pal.children.length - 1);
   }
-  document.addEventListener('pointerdown', function (e) { if (pal && !pal.contains(e.target)) closePalette(); }, true);
+  document.addEventListener('pointerdown', function (e) { if (pal && !pal.contains(e.target)) closePalette(); if (ch && !ch.contains(e.target)) closeChooser(); }, true);
+  // ---- double tap: a small chooser where the Pencil is (KiCad's routing hot keys in one place) ----
+  //   앞↔뒤 층: while routing, a via to the other outer layer and carry on there (KiCad V); otherwise the active layer flips
+  //   비아: while routing, a via to the next layer (or a pick of layers on 4+ layer boards); otherwise the via tool
+  //   두께: the board's track widths (board setup list, net classes, common sizes); the route being drawn changes too
+  //   이전 도구: what double tap did before
+  var ch = null;
+  function closeChooser() { if (ch) { ch.remove(); ch = null; } }
+  function cuLayers() { return UI.S.cur && UI.S.cur.layers ? UI.S.cur.layers.filter(function (L) { return L.cu; }).map(function (L) { return L.name; }) : []; }
+  function curLayer() { var ES = EDIT.state; return ES.rt ? ES.rt.s.state().layer : ES.pcb.layer; }
+  function curWidth() { var ES = EDIT.state; return ES.rt ? ES.rt.s.state().width : ES.pcb.width; }
+  function after() { if (KV.TOOLS && KV.TOOLS.syncSwap) KV.TOOLS.syncSwap(); UI.render(); }
+  var ACT = {
+    flip: function () {
+      var cu = cuLayers(); if (cu.length < 2) return 'no-layers';
+      var L = curLayer(), to = L === cu[0] ? cu[cu.length - 1] : cu[0];
+      EDIT.route.via(to); after(); return 'layer:' + curLayer();
+    },
+    via: function (to) {
+      var ES = EDIT.state;
+      if (ES.rt) { var n0 = ES.rt.s.state().legs; EDIT.route.via(to || null); after(); return 'via:' + (ES.rt && ES.rt.s.state().legs > n0 ? curLayer() : 'none'); }
+      EDIT.setTool('via'); after(); return 'tool:' + ES.tool;
+    },
+    width: function (w) { return EDIT.route.width(w) ? 'width:' + curWidth() : 'width:none'; },
+    prev: function () { EDIT.prevTool(); after(); return 'tool:' + EDIT.state.tool; }
+  };
+  window.KV_pencilChoose = function (key, arg) { closeChooser(); var f = ACT[key]; if (!f) return 'unknown'; try { return f(arg); } catch (err) { console.error(err); return 'error:' + (err && err.message || err); } };
+  function place(box, x, y) {
+    document.body.appendChild(box);
+    var W = window.innerWidth, H = window.innerHeight, w = box.offsetWidth || 260, h = box.offsetHeight || 200;
+    var px = x == null ? W / 2 : x, py = y == null ? H / 2 : y;
+    box.style.left = Math.max(8, Math.min(W - w - 8, px - w / 2)) + 'px';
+    box.style.top = Math.max(8, Math.min(H - h - 8, py - h - 28 > 8 ? py - h - 28 : py + 28)) + 'px';
+  }
+  function btn(box, label, sub, on, fn) {
+    var b = document.createElement('button'); b.type = 'button'; if (on) b.className = 'on';
+    var bb = document.createElement('b'), sm = document.createElement('small'); bb.textContent = label; sm.textContent = sub || '';
+    b.appendChild(bb); b.appendChild(sm);
+    b.onclick = function (e) { e.stopPropagation(); fn(); };
+    box.appendChild(b); return b;
+  }
+  function head(box, t) { var d = document.createElement('div'); d.className = 'pt'; d.textContent = t; box.appendChild(d); }
+  function toggleChooser(x, y) {
+    if (ch) { closeChooser(); return 'chooser:closed'; }
+    if (!UI.isPcb || !UI.isPcb() || !EDIT.route || !EDIT.route.widths) { EDIT.prevTool(); after(); return 'tool:' + EDIT.state.tool; } // schematic: as before
+    var ES = EDIT.state, cu = cuLayers(), L = curLayer(), rt = !!ES.rt, keep = [x, y];
+    ch = document.createElement('div'); ch.id = 'pencil-ch';
+    head(ch, (rt ? '배선 중 · ROUTING' : '두 번 탭 · DOUBLE TAP') + ' — ' + (L || '') + ' · ' + KV.fmtW(curWidth()));
+    var other = L === cu[0] ? cu[cu.length - 1] : cu[0];
+    btn(ch, '⇅ 앞↔뒤 층', rt ? '비아 넣고 ' + other : L + ' → ' + other, false, function () { closeChooser(); ACT.flip(); });
+    btn(ch, '◎ 비아', rt ? (cu.length > 2 ? '어느 층까지' : '여기에 넣기') : '비아 도구', ES.tool === 'via', function () {
+      if (rt && cu.length > 2) { sub('비아 → 층', cu.filter(function (n) { return n !== L; }).map(function (n) { return [n, '', false, function () { closeChooser(); ACT.via(n); }]; })); return; }
+      closeChooser(); ACT.via(null);
+    });
+    btn(ch, '━ 두께', KV.fmtW(curWidth()) + (rt ? ' · 지금 배선도' : ''), false, function () {
+      var cw = curWidth();
+      sub('배선 두께 · WIDTH', EDIT.route.widths().map(function (w) { return [KV.fmtW(w), '', Math.abs(w - cw) < 1e-6, function () { closeChooser(); ACT.width(w); }]; }));
+    });
+    btn(ch, '↶ 이전 도구', EDIT.toolLabel ? EDIT.toolLabel(ES.prevTool || 'select') : '', false, function () { closeChooser(); ACT.prev(); });
+    place(ch, x, y);
+    function sub(title, items) {
+      ch.innerHTML = ''; head(ch, title);
+      items.forEach(function (it) { btn(ch, it[0], it[1], it[2], it[3]); });
+      btn(ch, '← 뒤로', '', false, function () { closeChooser(); toggleChooser(keep[0], keep[1]); });
+      ch.classList.add('list'); place(ch, keep[0], keep[1]);
+    }
+    return 'chooser:' + ch.querySelectorAll('button').length;
+  }
+  window.KV_pencilChooserItems = function () { return ch ? Array.prototype.map.call(ch.querySelectorAll('button'), function (b) { return b.textContent; }) : null; };
+  KV.fmtW = function (w) { return (Math.round((+w || 0) * 1000) / 1000) + ' mm'; };
+  css.textContent += '#pencil-ch{position:fixed;z-index:61;width:260px;background:var(--paper,#F7F7F5);border:1px solid var(--ink,#141414);box-shadow:0 8px 28px rgba(0,0,0,.2);padding:8px;display:grid;grid-template-columns:1fr 1fr;gap:5px;font-family:var(--font-sans,system-ui)}' +
+    '#pencil-ch.list{grid-template-columns:1fr 1fr 1fr}' +
+    '#pencil-ch .pt{grid-column:1/-1;font-family:var(--font-mono,monospace);font-size:10px;letter-spacing:.08em;color:var(--ink-2,#666);padding:0 2px 5px;border-bottom:1px solid var(--hair,#ddd)}' +
+    '#pencil-ch button{min-height:56px;border:1px solid var(--hair,#ddd);background:var(--paper,#F7F7F5);padding:4px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;touch-action:manipulation}' +
+    '#pencil-ch.list button{min-height:46px}' +
+    '#pencil-ch button b{font-weight:600;font-size:13.5px}#pencil-ch button small{font-size:10px;color:var(--ink-2,#666);font-family:var(--font-mono,monospace)}' +
+    '#pencil-ch button.on{background:var(--ink,#141414);color:var(--paper,#F7F7F5);border-color:var(--ink,#141414)}#pencil-ch button.on small{color:inherit}';
+
   // ---- barrel roll (Pencil Pro): turning the Pencil turns what is selected, 90° per quarter turn ----
   var rollAcc = 0;
   window.KV_pencilRoll = function (deg, begin) {
@@ -31232,12 +31541,12 @@ if (!KV.worker) {
     return files.length;
   };
   // the ⇄ button stays (it also works with a finger); its hint names the Pencil now
-  var sb = document.getElementById('swapbtn'); if (sb) sb.title = '이전 도구로 바꾸기 · 애플펜슬 두 번 탭 · ` 키 (펜슬 프로: 쥐면 도구 팔레트, 돌리면 선택한 것 회전)';
+  var sb = document.getElementById('swapbtn'); if (sb) sb.title = '이전 도구로 바꾸기 · ` 키 (애플펜슬 두 번 탭: 층·비아·두께 선택창, 펜슬 프로: 쥐면 도구 팔레트, 돌리면 선택한 것 회전)';
   post({ type: 'ready', build: window.KV_BUILD || '' });
 })();
 }
 })();
-if (typeof window !== 'undefined' && typeof document !== 'undefined') { window.KV_BUILD = '6e46091baa6e'; if ('serviceWorker' in navigator && location.protocol !== 'file:') { window.addEventListener('load', function () { var had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function (e) { console.warn('offline cache off', e); }); navigator.serviceWorker.addEventListener('controllerchange', function () { if (!had) return; var n = document.createElement('div'); n.id = 'kvupd'; n.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99999;background:#fff;border:1px solid #999;border-radius:8px;padding:8px 12px;font:14px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.15)'; n.textContent = '새 버전 · New version — '; var b = document.createElement('button'); b.textContent = '다시 불러오기 · Reload'; b.style.cssText = 'min-height:36px;margin-left:6px'; b.onclick = function () { location.reload(); }; n.appendChild(b); document.body.appendChild(n); }); }); } }
+if (typeof window !== 'undefined' && typeof document !== 'undefined') { window.KV_BUILD = '5270b247b82b'; if ('serviceWorker' in navigator && location.protocol !== 'file:') { window.addEventListener('load', function () { var had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function (e) { console.warn('offline cache off', e); }); navigator.serviceWorker.addEventListener('controllerchange', function () { if (!had) return; var n = document.createElement('div'); n.id = 'kvupd'; n.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99999;background:#fff;border:1px solid #999;border-radius:8px;padding:8px 12px;font:14px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.15)'; n.textContent = '새 버전 · New version — '; var b = document.createElement('button'); b.textContent = '다시 불러오기 · Reload'; b.style.cssText = 'min-height:36px;margin-left:6px'; b.onclick = function () { location.reload(); }; n.appendChild(b); document.body.appendChild(n); }); }); } }
 
 </script>
 </body>

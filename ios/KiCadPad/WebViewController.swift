@@ -273,7 +273,12 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             // the native Pencil path: the same call a double tap makes
             self.pencil("tap") { tapResult in
                 report["pencilTap"] = tapResult
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                // pick 앞↔뒤 층 in the chooser, then open it again so the screenshot shows it
+                self.webView.evaluateJavaScript("window.KV_pencilChoose ? window.KV_pencilChoose('flip') : ''") { v, _ in
+                    report["chooseFlip"] = (v as? String) ?? ""
+                    self.pencil("tap") { _ in }
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
                     report["saved"] = self.savedInTest
                     let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
                     if let d = try? JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys]) {

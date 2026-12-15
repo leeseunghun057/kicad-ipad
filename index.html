@@ -25099,9 +25099,9 @@ if (!KV.worker) {
       blit(B.c, 0, 0, cv.width, cv.height);
       full = true; S.stats.nFull++;
     }
-    overlay(v);
-    if (KV.EDIT) KV.EDIT.overlay(ctx, v);
-    if (KV.TOOLS) KV.TOOLS.overlay(ctx, v);
+    safeOv(function () { overlay(v); }, 'overlay');
+    if (KV.EDIT) safeOv(function () { KV.EDIT.overlay(ctx, v); }, 'edit overlay');
+    if (KV.TOOLS) safeOv(function () { KV.TOOLS.overlay(ctx, v); }, 'tools overlay');
     var dt = now() - t0;
     if (full) S.stats.full = dt; else S.stats.fast = dt;
   }
@@ -25112,6 +25112,15 @@ if (!KV.worker) {
     S.snap = null;
   }
   KV.releaseCanvases = releaseCanvases;
+  // an overlay bug must not stop the drawing or open the error box on every frame: report it once per message
+  var ovSeen = {};
+  function safeOv(fn, where) {
+    try { fn(); } catch (err) {
+      try { ctx.restore && ctx.setLineDash && ctx.setLineDash([]); ctx.globalAlpha = 1; } catch (e2) {}
+      var k = where + ':' + (err && err.message);
+      if (!ovSeen[k]) { ovSeen[k] = 1; if (window.KV_showError) window.KV_showError(err, where); else if (window.console) console.error(err); }
+    }
+  }
   function overlay(v) {
     var m = S.m, lab = $('mlabel'), light = S.theme === 'light', col = light ? '#141414' : '#fff';
     KV.applyScreen(ctx, v);
@@ -26387,7 +26396,7 @@ if (!KV.worker) {
       if (!ES.rt) routeStart(w, e); else routeFix(w);
     } else if (t === 'line' || t === 'wire') {
       pt = t === 'wire' ? schSnap(w, e) : snapPt(w);
-      if (!d) { ES.draft = { kind: t, pts: [pt], legs: [] }; buildBar(); UI.render(); return; }
+      if (!d) { ES.draft = { kind: t, pts: [pt], legs: [], vias: [] }; buildBar(); UI.render(); return; }
       var l2 = d.pts[d.pts.length - 1];
       if (same(l2, pt)) { finishDraft(); return; }
       bendPath(l2, pt, t === 'wire' ? ES.sch.bend : 'free').forEach(function (q) { var a = d.pts[d.pts.length - 1]; if (!same(a, q)) { d.legs.push({ a: a, b: q }); d.pts.push(q); } });
@@ -26440,7 +26449,7 @@ if (!KV.worker) {
     if (d.kind === 'route') {
       edit('배선 ' + d.legs.length + '개', function (root) {
         d.legs.forEach(function (l) { E.pcb.addSegment(root, l.a, l.b, d.w, l.layer, d.net); });
-        d.vias.forEach(function (p) { E.pcb.addVia(root, p, ES.pcb.via, ES.pcb.drill, d.net); });
+        (d.vias || []).forEach(function (p) { E.pcb.addVia(root, p, ES.pcb.via, ES.pcb.drill, d.net); });
       });
     } else if (d.kind === 'line') {
       var lay = ES.pcb.gLayer || firstLayer(/^F\.Si?lk/) || 'F.SilkS';
@@ -26774,7 +26783,7 @@ if (!KV.worker) {
         ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
       });
       ctx.globalAlpha = 1;
-      d.vias.forEach(function (q) { var s = P(q[0], q[1]); ctx.strokeStyle = ink; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(s[0], s[1], Math.max(ES.pcb.via * v.scale / 2, 4), 0, 6.2832); ctx.stroke(); });
+      (d.vias || []).forEach(function (q) { var s = P(q[0], q[1]); ctx.strokeStyle = ink; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(s[0], s[1], Math.max(ES.pcb.via * v.scale / 2, 4), 0, 6.2832); ctx.stroke(); });
       var last = d.pts[d.pts.length - 1];
       if (ES.cursor && !same(ES.cursor, last)) {
         var path = [last].concat(bendPath(last, ES.cursor, d.kind === 'route' ? ES.pcb.bend : d.kind === 'wire' ? ES.sch.bend : 'free'));
@@ -30958,7 +30967,7 @@ if (!KV.worker) {
 })();
 }
 })();
-if (typeof window !== 'undefined' && typeof document !== 'undefined') { window.KV_BUILD = '1a54ba0e187b'; if ('serviceWorker' in navigator && location.protocol !== 'file:') { window.addEventListener('load', function () { var had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function (e) { console.warn('offline cache off', e); }); navigator.serviceWorker.addEventListener('controllerchange', function () { if (!had) return; var n = document.createElement('div'); n.id = 'kvupd'; n.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99999;background:#fff;border:1px solid #999;border-radius:8px;padding:8px 12px;font:14px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.15)'; n.textContent = '새 버전 · New version — '; var b = document.createElement('button'); b.textContent = '다시 불러오기 · Reload'; b.style.cssText = 'min-height:36px;margin-left:6px'; b.onclick = function () { location.reload(); }; n.appendChild(b); document.body.appendChild(n); }); }); } }
+if (typeof window !== 'undefined' && typeof document !== 'undefined') { window.KV_BUILD = '74db5703fbb4'; if ('serviceWorker' in navigator && location.protocol !== 'file:') { window.addEventListener('load', function () { var had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function (e) { console.warn('offline cache off', e); }); navigator.serviceWorker.addEventListener('controllerchange', function () { if (!had) return; var n = document.createElement('div'); n.id = 'kvupd'; n.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99999;background:#fff;border:1px solid #999;border-radius:8px;padding:8px 12px;font:14px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.15)'; n.textContent = '새 버전 · New version — '; var b = document.createElement('button'); b.textContent = '다시 불러오기 · Reload'; b.style.cssText = 'min-height:36px;margin-left:6px'; b.onclick = function () { location.reload(); }; n.appendChild(b); document.body.appendChild(n); }); }); } }
 
 </script>
 </body>

@@ -652,6 +652,59 @@ html.dark-ui,body.dark-ui{--paper:#1C1D21;--ink:#ECECEA;--ink-2:#9A9BA0;--hair:r
 body.dark-ui{background:var(--paper);color:var(--ink)}
 body.dark-ui input,body.dark-ui select,body.dark-ui textarea{color:var(--ink)}
 body.dark-ui #view.dark{background:#1C1C20}
+
+/* ---- round 7: the old drawer, deeper ---- */
+aside h2{font-size:10.5px}
+aside button{font-size:12.5px}
+aside .stat{font-size:11.5px}
+/* 2: documents list on top */
+#docsec .files{margin-top:2px;font-family:var(--font-sans);font-size:13.5px;letter-spacing:0;color:var(--ink);display:flex;flex-direction:column;gap:0}
+#docsec .files div{min-height:40px;align-items:center;padding:0 2px;border-bottom:1px solid var(--hair)}
+#docsec .files div:first-child{border-top:1px solid var(--hair)}
+#docsec .files div span:last-child{font-family:var(--font-mono);font-size:11px;color:var(--ink-2)}
+#docsec .files div.cur{color:var(--mark)}
+#docsec .files div.cur span:first-child{font-weight:600}
+#docsec .dempty{display:none;font-size:12.5px;color:var(--ink-2);padding:6px 0}
+#docsec.nodocs .dempty{display:block}
+/* 3 / 9: file and export at the bottom, same buttons as the rest of the drawer */
+.fgrid button,.fexp button{font-family:var(--font-mono);font-size:12px}
+#expsec .fexp{grid-template-columns:repeat(2,1fr)}
+/* 25: theme switch in the drawer head */
+aside .head{position:relative}
+aside .head .htheme{position:absolute;right:12px;top:50%;transform:translateY(-50%);width:38px;min-width:38px;height:34px;min-height:34px;padding:0;font-size:15px;border:1px solid var(--hair)}
+body.focus aside .head::after{right:60px!important}
+#fbar .ftheme{display:none!important}
+/* 8: layer chip after the buttons */
+body.focus #fbar #qstate{margin-left:6px}
+/* 7: 보기 chips in equal columns */
+.dispbox{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.dispbox .dchip{justify-content:flex-start;min-width:0;overflow:hidden;white-space:nowrap}
+.dispbox .dbtn{justify-content:center}
+.dispbox .schnav{grid-column:1/-1}
+.dispbox>.gone,.dispbox>.hidden{display:none!important}
+/* 1: start screen = STEP VIEWER layout */
+html.kvstart,html.kvstart body{padding:12px!important}
+html.kvstart body.focus #app{grid-template-columns:308px 1fr!important;border:1px solid var(--ink)!important}
+html.kvstart body.focus aside{position:relative!important;transform:none!important;width:auto!important;box-shadow:none!important;border-right:1px solid var(--ink)!important;z-index:1;transition:none}
+html.kvstart body.focus aside .head{cursor:default}
+html.kvstart body.focus aside .head::after{display:none!important}
+html.kvstart #scrim,html.kvstart #fbar,html.kvstart #minimap{display:none!important}
+html.kvstart body.focus #view>.bp-x{display:block!important}
+html.kvstart #drop.welcome{inset:44px;border:1px solid var(--ink);background:transparent;align-items:center;justify-content:center;gap:18px;padding:0}
+html.kvstart #drop.welcome>.line,html.kvstart #drop.welcome>.t,html.kvstart #drop.welcome>.m{display:block}
+html.kvstart #drop .wl{display:none!important}
+html.kvstart #drop #open2{pointer-events:auto;padding:10px 22px;min-height:44px;border:1px solid var(--ink);background:transparent;color:var(--ink);font-family:var(--font-mono);font-size:12px}
+html.kvstart body.focus #status{display:flex!important;left:24px;top:24px;transform:none;max-width:calc(100% - 400px)}
+html.kvstart body.focus.show-help #manual-wrap{display:flex;right:24px;bottom:22px}
+html.kvstart body.show-help #qhelp{display:none}
+html.kvstart body.focus #qhelp{right:24px;bottom:22px}
+html.kvstart body.focus aside .scroll{justify-content:space-between}
+html.kvstart #side-wrap{display:none!important}
+html.kvstart #drop #restore{align-items:center;text-align:center;max-width:min(420px,60%);margin-top:6px}
+html.kvstart #drop #restore .m{font-size:10.5px;color:var(--ink-2)}
+body.dark-ui #view.dark{background-color:#1C1C20;background-image:linear-gradient(rgba(236,236,234,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(236,236,234,.08) 1px,transparent 1px);background-size:100% 25%,12.5% 100%;background-position:0 -1px,-1px 0}
+body.dark-ui #view.dark>.bp-x::before,body.dark-ui #view.dark>.bp-x::after{background:var(--ink)}
+@media (max-width:760px){html.kvstart body.focus #app{grid-template-columns:1fr!important;grid-template-rows:auto 1fr!important}html.kvstart body.focus aside{max-height:46vh!important}}
 </style>
 </head>
 <body>
@@ -8872,6 +8925,7 @@ KV.unzip = async function (buf, wanted) {
   }
   KV.customPadBB = customBB;
   var IDENT = new Tf(0, 0, 0);
+  KV.now = KV.now || function () { return typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now(); };
 
   // Geometry is bucketed into square tiles so that a zoomed-in view only strokes what is near the viewport.
   var TS = 16;
@@ -9453,7 +9507,7 @@ KV.unzip = async function (buf, wanted) {
       if (!nc) nc = KV._netCv = { c: KV.makeCanvas(W, H), key: '' };
       if (nc.c.width !== W || nc.c.height !== H) { nc.c.width = W; nc.c.height = H; }
       var out = ctx; ctx = nc.c.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H);
-      var sc = getScratch(W, H), sx = sc.getContext('2d');
+      var sc = getScratch(W, H), sx = sc.getContext('2d'); KV._scrOwner = 'net';
       var dd = view.dpr || 1, c0 = KV.s2w(view, 0, 0), c1 = KV.s2w(view, W / dd, H / dd), vp = [Math.min(c0[0], c1[0]), Math.min(c0[1], c1[1]), Math.max(c0[0], c1[0]), Math.max(c0[1], c1[1])];
       function fillT(T) { T.each(vp, function (t) { if (t.fill) sx.fill(t.fill); }); }
       function begin() { sx.setTransform(1, 0, 0, 1, 0, 0); sx.globalAlpha = 1; sx.globalCompositeOperation = 'source-over'; sx.clearRect(0, 0, W, H); KV.applyWorld(sx, view); sx.lineCap = 'round'; sx.lineJoin = 'round'; sx.setLineDash([]); }
@@ -9471,24 +9525,34 @@ KV.unzip = async function (buf, wanted) {
       nc.key = key; out.save(); out.setTransform(1, 0, 0, 1, 0, 0); out.globalAlpha = 1; out.drawImage(nc.c, 0, 0); out.restore();
     };
     // opts: {zones, text, padNum, opacity (0..1), net (string|null), highlight: bbox|null}
-    doc.render = function (ctx, view, o) {
+    // The drawing is a list of steps (one per layer, then the highlighted net and the overlays) so that the screen can
+    // spread a full drawing over several frames (renderSteps) instead of stopping for all of it at once.
+    // o.clip = [x, y, w, h] device px: draw only that rectangle (the rest of ctx is left as it is) — redrawing just the
+    // place an edit changed.
+    doc.render = function (ctx, view, o) { var st = doc.renderSteps(ctx, view, o); for (var k = 0; k < st.length; k++) while (st[k]()) { /* more */ } };
+    doc.renderSteps = function (ctx, view, o) {
       o = o || {};
-      var W = ctx.canvas.width, H = ctx.canvas.height, minW = 1 / view.scale, ord = order(view.flip), i, L, g;
-      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-      ctx.clearRect(0, 0, W, H);   // the page behind the canvas is the background
+      var W = ctx.canvas.width, H = ctx.canvas.height, minW = 1 / view.scale, ord = order(view.flip), i, L, g, steps = [];
+      var CL = o.clip ? [Math.max(0, Math.floor(o.clip[0])), Math.max(0, Math.floor(o.clip[1])), 0, 0] : null;
+      if (CL) { CL[2] = Math.min(W, Math.ceil(o.clip[0] + o.clip[2])) - CL[0]; CL[3] = Math.min(H, Math.ceil(o.clip[1] + o.clip[3])) - CL[1]; if (CL[2] <= 0 || CL[3] <= 0) return []; }
+      steps.push(function () {
+        ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+        if (CL) { ctx.save(); ctx.beginPath(); ctx.rect(CL[0], CL[1], CL[2], CL[3]); ctx.clip(); ctx.clearRect(CL[0], CL[1], CL[2], CL[3]); }
+        else ctx.clearRect(0, 0, W, H);   // the page behind the canvas is the background
+      });
       var dark = o.dark !== false;
       var sc = getScratch(W, H), scx = sc.getContext('2d'), sx = scx, op = o.opacity === undefined ? 1 : o.opacity, dim = o.net ? 0.2 : 1;
       // per element opacity (KiCad's appearance panel): tracks, vias, pads, zones, everything else
       var eo = o.op || {}, oT = eo.track == null ? 1 : +eo.track, oV = eo.via == null ? 1 : +eo.via, oP = eo.pad == null ? 1 : +eo.pad, oZ = eo.zone == null ? 1 : +eo.zone, oO = eo.other == null ? 1 : +eo.other;
-      var dd = view.dpr || 1, c0 = KV.s2w(view, 0, 0), c1 = KV.s2w(view, W / dd, H / dd), vp = [Math.min(c0[0], c1[0]), Math.min(c0[1], c1[1]), Math.max(c0[0], c1[0]), Math.max(c0[1], c1[1])];
+      var dd = view.dpr || 1, c0 = CL ? KV.s2w(view, CL[0] / dd, CL[1] / dd) : KV.s2w(view, 0, 0), c1 = CL ? KV.s2w(view, (CL[0] + CL[2]) / dd, (CL[1] + CL[3]) / dd) : KV.s2w(view, W / dd, H / dd), vp = [Math.min(c0[0], c1[0]), Math.min(c0[1], c1[1]), Math.max(c0[0], c1[0]), Math.max(c0[1], c1[1])];
       function fillT(T) { T.each(vp, function (t) { if (t.fill) sx.fill(t.fill); }); }
       function strokeT(T) { T.each(vp, function (t) { if (t.fill) sx.stroke(t.fill); }); }
       // Each layer that needs its own opacity is drawn on the scratch canvas and copied over. Only the screen rectangle that the
       // layer's geometry covers is cleared and copied (a full-screen clear + copy per layer was most of an iPad frame).
-      var R = null;
-      function begin() { sx.setTransform(1, 0, 0, 1, 0, 0); sx.globalAlpha = 1; sx.globalCompositeOperation = 'source-over'; if (R) sx.clearRect(R[0], R[1], R[2], R[3]); else sx.clearRect(0, 0, W, H); KV.applyWorld(sx, view); sx.lineCap = 'round'; sx.lineJoin = 'round'; sx.setLineDash([]); }
+      var R = null, R0 = CL;   // R0: the whole area being drawn
+      function begin() { sx.setTransform(1, 0, 0, 1, 0, 0); sx.globalAlpha = 1; sx.globalCompositeOperation = 'source-over'; if (R || R0) { var q = R || R0; sx.clearRect(q[0], q[1], q[2], q[3]); } else sx.clearRect(0, 0, W, H); KV.applyWorld(sx, view); sx.lineCap = 'round'; sx.lineJoin = 'round'; sx.setLineDash([]); }
       function punch() { sx.globalCompositeOperation = 'destination-out'; sx.fillStyle = '#000'; fillT(holesAll); sx.globalCompositeOperation = 'source-over'; }
-      function flush(alpha) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = alpha; if (R) ctx.drawImage(sc, R[0], R[1], R[2], R[3], R[0], R[1], R[2], R[3]); else ctx.drawImage(sc, 0, 0); ctx.globalAlpha = 1; }
+      function flush(alpha) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = alpha; var q = R || R0; if (q) ctx.drawImage(sc, q[0], q[1], q[2], q[3], q[0], q[1], q[2], q[3]); else ctx.drawImage(sc, 0, 0); ctx.globalAlpha = 1; }
       function lbb(g) {
         if (g._bb) return g._bb;
         var b = BB(), l = g.T.list, k, t;
@@ -9505,11 +9569,12 @@ KV.unzip = async function (buf, wanted) {
         var a = KV.w2s(view, x0, y0), c = KV.w2s(view, x1, y1), pad = 4;
         var L0 = Math.max(0, Math.floor((Math.min(a[0], c[0]) - pad) * dd)), T0 = Math.max(0, Math.floor((Math.min(a[1], c[1]) - pad) * dd));
         var L1 = Math.min(W, Math.ceil((Math.max(a[0], c[0]) + pad) * dd)), T1 = Math.min(H, Math.ceil((Math.max(a[1], c[1]) + pad) * dd));
+        if (CL) { L0 = Math.max(L0, CL[0]); T0 = Math.max(T0, CL[1]); L1 = Math.min(L1, CL[0] + CL[2]); T1 = Math.min(T1, CL[1] + CL[3]); }
         if (L1 <= L0 || T1 <= T0) return false;
         return [L0, T0, L1 - L0, T1 - T0];
       }
       // reference images under the layers (KiCad LAYER_DRAW_BITMAPS); hidden with their layer
-      if (images.length && o.images !== false) {
+      if (images.length && o.images !== false) steps.push(function () {
         KV.applyWorld(ctx, view);
         images.forEach(function (im) {
           var Li = byName[im.layer]; if (Li && !Li.visible) return;
@@ -9520,50 +9585,85 @@ KV.unzip = async function (buf, wanted) {
           ctx.restore();
         });
         ctx.globalAlpha = 1;
+      });
+      for (i = 0; i < ord.length; i++) if (ord[i].visible) steps.push(layerStep(ord[i]));
+      // A layer is one step; a big copper layer is drawn a few tiles per call (the step returns true while it has more to
+      // draw, and the screen calls it again next frame). The layer is started again when something else used the shared
+      // scratch canvas in between (other = true).
+      function layerStep(L) {
+        var st = null;
+        return function (other) {
+          if (st) return cont(other);
+          var g; R = null;
+          if (L.name === VIA) {
+            if (!vias.length) return;
+            if (L.alpha * dim * oV >= 0.999) { sx = ctx; KV.applyWorld(sx, view); sx.fillStyle = L.color; fillT(viaRings); sx.globalCompositeOperation = 'destination-out'; fillT(viaHoles); sx.globalCompositeOperation = 'source-over'; sx = scx; }
+            else { begin(); sx.fillStyle = L.color; fillT(viaRings); sx.globalCompositeOperation = 'destination-out'; fillT(viaHoles); flush(L.alpha * dim * oV); }
+            return;
+          }
+          if (L.name === HOLE) {
+            if (!nHoles) return;
+            sx = ctx; KV.applyWorld(sx, view); sx.setLineDash([]); sx.globalAlpha = L.alpha * (o.net ? 0.5 : 1); sx.lineWidth = Math.max(1.2 * minW, 0.02); sx.strokeStyle = L.color; strokeT(holesPlated); sx.strokeStyle = dark ? '#1ac4d2' : '#0e8a96'; strokeT(holesNP); sx.globalAlpha = 1; sx = scx;
+            return;
+          }
+          g = G[L.name]; if (!g || !g.n) return;
+          var la = Math.min(1, L.alpha * (L.cu ? op : oO)) * dim, direct = la >= 0.999 && !L.cu;
+          if (la < 0.01) return;
+          R = rectOf(lbb(g)); if (R === false) { R = null; return; }
+          var split = L.cu && Math.abs(oT - oP) > 0.01;   // tracks and pads at different opacity: two passes
+          var aS = L.cu && !split ? oT : 1;
+          if (split) {
+            begin(); sx.fillStyle = sx.strokeStyle = L.color;
+            zonesOf(g, aS);
+            g.T.each(vp, function (t) { t.strokes.forEach(function (p) { sx.lineWidth = Math.max(p.w, minW); sx.stroke(p.path); }); });
+            punch(); flush(la * oT); begin(); sx.fillStyle = L.color;
+            g.T.each(vp, function (t) { if (t.fill) sx.fill(t.fill); });
+            punch(); flush(la * oP);
+            if (o.text !== false) { begin(); drawTexts(sx, view, g, L.color, W, H, o); flush(la); }
+            return;
+          }
+          var tl = []; g.T.each(vp, function (t) { tl.push(t); });
+          st = { g: g, la: la, direct: direct, aS: aS, R: R, tl: tl, k: 0, again: false };
+          start();
+          return cont(false);
+        };
+        function zonesOf(g, aS) {
+          if (o.zones !== false && oZ > 0.01) {
+            if (g.zfill) { sx.globalAlpha = L.cu ? Math.min(1, 0.5 * oZ / Math.max(aS, 0.05)) : 0.5; sx.fill(g.zfill); sx.globalAlpha = 1; }
+            if (g.zline) { sx.lineWidth = Math.max(minW, 0.05); sx.setLineDash([6 * minW, 4 * minW]); sx.stroke(g.zline); sx.setLineDash([]); }
+          }
+        }
+        function prep() {
+          R = st.R;
+          if (st.direct) sx = ctx; else { sx = scx; sx.setTransform(1, 0, 0, 1, 0, 0); sx.globalCompositeOperation = 'source-over'; }
+          KV.applyWorld(sx, view); sx.lineCap = 'round'; sx.lineJoin = 'round'; sx.setLineDash([]); sx.globalAlpha = 1;
+          sx.fillStyle = sx.strokeStyle = L.color;
+        }
+        function start() {
+          R = st.R; st.k = 0;
+          if (st.direct) prep(); else { begin(); sx.fillStyle = sx.strokeStyle = L.color; }
+          zonesOf(st.g, st.aS);
+        }
+        function cont(other) {
+          if (other && !st.direct) { st.again = true; start(); }   // the scratch canvas was used by something else
+          else prep();
+          var dl = st.again ? Infinity : (KV._stepDeadline || Infinity), n = 0, t;
+          while (st.k < st.tl.length) {
+            t = st.tl[st.k++];
+            t.strokes.forEach(function (p) { sx.lineWidth = Math.max(p.w, minW); sx.stroke(p.path); });
+            if (t.fill) sx.fill(t.fill);
+            if (++n % 4 === 0 && st.k < st.tl.length && KV.now() > dl) { if (st.direct) sx = scx; return true; }
+          }
+          if (L.cu) punch();
+          if (o.text !== false) drawTexts(sx, view, st.g, L.color, W, H, o);
+          if (st.direct) sx = scx; else flush(st.la * (L.cu ? st.aS : 1));
+          st = null;
+          return false;
+        }
       }
-      for (i = 0; i < ord.length; i++) {
-        L = ord[i]; R = null; if (!L.visible) continue;
-        if (L.name === VIA) {
-          if (!vias.length) continue;
-          if (L.alpha * dim * oV >= 0.999) { sx = ctx; KV.applyWorld(sx, view); sx.fillStyle = L.color; fillT(viaRings); sx.globalCompositeOperation = 'destination-out'; fillT(viaHoles); sx.globalCompositeOperation = 'source-over'; sx = scx; }
-          else { begin(); sx.fillStyle = L.color; fillT(viaRings); sx.globalCompositeOperation = 'destination-out'; fillT(viaHoles); flush(L.alpha * dim * oV); }
-          continue;
-        }
-        if (L.name === HOLE) {
-          if (!nHoles) continue;
-          sx = ctx; KV.applyWorld(sx, view); sx.setLineDash([]); sx.globalAlpha = L.alpha * (o.net ? 0.5 : 1); sx.lineWidth = Math.max(1.2 * minW, 0.02); sx.strokeStyle = L.color; strokeT(holesPlated); sx.strokeStyle = dark ? '#1ac4d2' : '#0e8a96'; strokeT(holesNP); sx.globalAlpha = 1; sx = scx;
-          continue;
-        }
-        g = G[L.name]; if (!g || !g.n) continue;
-        var la = Math.min(1, L.alpha * (L.cu ? op : oO)) * dim, direct = la >= 0.999 && !L.cu;
-        if (la < 0.01) continue;
-        R = rectOf(lbb(g)); if (R === false) { R = null; continue; }
-        var split = L.cu && Math.abs(oT - oP) > 0.01;   // tracks and pads at different opacity: two passes
-        var aS = L.cu && !split ? oT : 1;
-        if (direct) { sx = ctx; KV.applyWorld(sx, view); sx.lineCap = 'round'; sx.lineJoin = 'round'; sx.setLineDash([]); sx.globalAlpha = 1; } else begin();
-        sx.fillStyle = sx.strokeStyle = L.color;
-        if (o.zones !== false && oZ > 0.01) {
-          if (g.zfill) { sx.globalAlpha = L.cu ? Math.min(1, 0.5 * oZ / Math.max(aS, 0.05)) : 0.5; sx.fill(g.zfill); sx.globalAlpha = 1; }
-          if (g.zline) { sx.lineWidth = Math.max(minW, 0.05); sx.setLineDash([6 * minW, 4 * minW]); sx.stroke(g.zline); sx.setLineDash([]); }
-        }
-        g.T.each(vp, function (t) {
-          t.strokes.forEach(function (p) { sx.lineWidth = Math.max(p.w, minW); sx.stroke(p.path); });
-          if (t.fill && !split) sx.fill(t.fill);
-        });
-        if (split) {
-          punch(); flush(la * oT); begin(); sx.fillStyle = L.color;
-          g.T.each(vp, function (t) { if (t.fill) sx.fill(t.fill); });
-          punch(); flush(la * oP);
-          if (o.text !== false) { begin(); drawTexts(sx, view, g, L.color, W, H, o); flush(la); }
-          continue;
-        }
-        if (L.cu) punch();
-        if (o.text !== false) drawTexts(sx, view, g, L.color, W, H, o);
-        if (direct) sx = scx; else flush(la * (L.cu ? aS : 1));
-      }
-      R = null;
       // highlighted net on top
-      if (o.net) {
+      if (o.net) steps.push(function () {
+        R = null;
         if (!hl || hl.net !== o.net) hl = buildHl(o.net);
         for (i = 0; i < ord.length; i++) {
           L = ord[i]; R = null; if (!L.visible) continue;
@@ -9575,8 +9675,10 @@ KV.unzip = async function (buf, wanted) {
           hgx.strokes.forEach(function (p) { sx.lineWidth = Math.max(p.w, 1.5 * minW); sx.stroke(p.path); });
           sx.fill(hgx.fill); punch(); flush(1);
         }
-      }
+      });
       // overlays
+      steps.push(function () {
+      R = null; sx = scx;
       KV.applyScreen(ctx, view);
       if (o.padNum !== false) { var topCu = null; for (i = ord.length - 1; i >= 0; i--) if (ord[i].visible && ord[i].cu) { topCu = ord[i].name; break; } drawPadNumbers(ctx, view, W, H, dark, topCu); }
       if (o.highlight) {
@@ -9584,6 +9686,18 @@ KV.unzip = async function (buf, wanted) {
         var x0 = Math.min(a[0], b[0]) - 4, y0 = Math.min(a[1], b[1]) - 4, x1 = Math.max(a[0], b[0]) + 4, y1 = Math.max(a[1], b[1]) + 4;
         ctx.save(); ctx.strokeStyle = dark ? '#fff' : '#141414'; ctx.lineWidth = dark ? 1 : 1.5; ctx.shadowColor = dark ? 'rgba(255,255,255,.8)' : 'rgba(247,247,245,.95)'; ctx.shadowBlur = 8; ctx.strokeRect(x0 + .5, y0 + .5, x1 - x0, y1 - y0); ctx.restore();
       }
+      if (CL) ctx.restore();
+      });
+      // every step takes the shared scratch canvas again (another drawing may have resized it between frames) and tells the
+      // step whether someone else used it since this drawing's last step
+      var ID = (KV._scrN = (KV._scrN || 0) + 1);
+      return steps.map(function (f) {
+        return function () {
+          var other = KV._scrOwner !== ID; KV._scrOwner = ID;
+          sc = getScratch(W, H); scx = sc.getContext('2d'); if (sx !== ctx) sx = scx;
+          return f(other);
+        };
+      });
     };
     // '/power/+3V3' -> '+3V3', 'Net-(U1-Pad3)' -> 'U1-3'
     function shortNet(n) {
@@ -25627,7 +25741,29 @@ if (!KV.worker) {
     if (B.c.width !== cv.width || B.c.height !== cv.height) { B.c.width = cv.width; B.c.height = cv.height; B.key = null; }
     return B;
   }
-  function blit(img, x, y, w, h) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.clearRect(0, 0, cv.width, cv.height); ctx.drawImage(img, x, y, w, h); }
+  function blit(img, x, y, w, h) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over'; ctx.clearRect(0, 0, cv.width, cv.height); ctx.drawImage(img, x, y, w, h);
+  }
+  // A full drawing of a board is a list of steps (one per layer). When only the view or a display option changed, the
+  // steps run a few per frame into a second canvas while the screen keeps showing the last drawing (moved/scaled to the new
+  // view), and the two canvases swap when it is done: no frame waits for the whole board. SPREAD_MS is the drawing time a
+  // frame may spend. A drawing after an edit still happens at once (so a new track never blinks).
+  var SPREAD_MS = 6, job = null;
+  function backCanvas() {
+    var K = S.back;
+    if (!K) K = S.back = { c: KV.makeCanvas(cv.width, cv.height) };
+    if (K.c.width !== cv.width || K.c.height !== cv.height) { K.c.width = cv.width; K.c.height = cv.height; }
+    return K;
+  }
+  function showOld(B, v) {
+    var k = v.scale / B.scale;
+    if (B.ox === v.ox && B.oy === v.oy && k === 1) blit(baseImg(B, true), 0, 0, cv.width, cv.height);
+    else blit(B.c, (v.ox - B.ox * k) * S.dpr, (v.oy - B.oy * k) * S.dpr, cv.width * k, cv.height * k);
+  }
+  // what the screen copies for the board: the drawing itself, or (while a track is drawn) the drawing with the dim veil and
+  // the routed net already on it, so a pen frame is one copy instead of two full-screen copies
+  function baseImg(B, ok) { var o = ok && KV.baseHook ? KV.baseHook(B) : null; if (!ok && KV.baseHook) KV.baseHook(null); return o || B.c; }
   function draw() {
     S.raf = 0;
     var d = S.cur;
@@ -25640,17 +25776,33 @@ if (!KV.worker) {
     var gesture = S.lastMove && t0 - S.lastMove < 240, full = false;
     if (d.type === 'pcb' && d.theme !== S.theme) d.setTheme(S.theme);
     if (B.key === key && B.doc === d) {
-      blit(B.c, 0, 0, cv.width, cv.height); S.stats.nBlit++;
+      job = null;
+      blit(baseImg(B, true), 0, 0, cv.width, cv.height); S.stats.nBlit++;
     } else if (gesture && B.doc === d && B.sig === sig && B.flip === v.flip && B.cost > 4) {
-      var k = v.scale / B.scale;
+      var k = v.scale / B.scale; baseImg(B, false);
       blit(B.c, (v.ox - B.ox * k) * S.dpr, (v.oy - B.oy * k) * S.dpr, cv.width * k, cv.height * k);
       S.stats.nFast++;
+    } else if (d.type === 'pcb' && d.renderSteps && !S.noSpread && B.doc === d && B.key && B.flip === v.flip && B.cost > SPREAD_MS) {
+      if (!job || job.key !== key || job.doc !== d) {
+        var K = backCanvas(), vv = {}; for (var q in v) vv[q] = v[q];
+        job = { key: key, doc: d, sig: sig, v: vv, c: K.c, steps: d.renderSteps(K.c.getContext('2d'), vv, pcbOpts()), i: 0, cost: 0 };
+      }
+      var tb = now(); KV._stepDeadline = tb + SPREAD_MS;
+      try { do { if (!job.steps[job.i]()) job.i++; } while (job.i < job.steps.length && now() - tb < SPREAD_MS); }
+      finally { KV._stepDeadline = 0; }
+      job.cost += now() - tb;
+      if (job.i >= job.steps.length) {
+        var oldC = B.c; B.c = job.c; S.back.c = oldC;
+        B.cost = job.cost; B.key = key; B.sig = sig; B.doc = d; B.scale = job.v.scale; B.ox = job.v.ox; B.oy = job.v.oy; B.flip = job.v.flip;
+        job = null; blit(baseImg(B, true), 0, 0, cv.width, cv.height); full = true; S.stats.nFull++;
+      } else { baseImg(B, false); showOld(B, v); S.stats.nSpread = (S.stats.nSpread || 0) + 1; render(); }
     } else {
+      job = null;
       var bx = B.c.getContext('2d'), tr = now();
       if (d.type === 'pcb') d.render(bx, v, pcbOpts());
       else d.render(bx, v, { theme: S.theme, highlight: S.sel ? S.sel.bbox : null });
       B.cost = now() - tr; B.key = key; B.sig = sig; B.doc = d; B.scale = v.scale; B.ox = v.ox; B.oy = v.oy; B.flip = v.flip;
-      blit(B.c, 0, 0, cv.width, cv.height);
+      blit(baseImg(B, true), 0, 0, cv.width, cv.height);
       full = true; S.stats.nFull++;
     }
     safeOv(function () { overlay(v); }, 'overlay');
@@ -25663,6 +25815,7 @@ if (!KV.worker) {
   // canvases other than the visible one are given back when not needed (iOS counts canvas memory per tab)
   function releaseCanvases() {
     if (S.base) { S.base.c.width = S.base.c.height = 1; S.base = null; }
+    if (S.back) { S.back.c.width = S.back.c.height = 1; S.back = null; } job = null;
     if (KV.releaseScratch) KV.releaseScratch();
     S.snap = null;
   }
@@ -26487,7 +26640,7 @@ if (!KV.worker) {
     if (document.hidden) { releaseCanvases(); if (KV.Work) KV.Work.release(); }
     else changed();
   });
-  window.KiCadViewer = { KV: KV, state: S, setSide: setSide, setManual: setManual, loadFiles: loadFiles, setDoc: setDoc, draw: draw, resize: resize, select: select, openHit: openHit, runSearch: runSearch, flushMoves: flushMoves, releaseCanvases: releaseCanvases };
+  window.KiCadViewer = { KV: KV, state: S, setSide: setSide, setManual: setManual, loadFiles: loadFiles, setDoc: setDoc, draw: function () { S.noSpread = true; try { draw(); } finally { S.noSpread = false; } }, drawSpread: draw, resize: resize, select: select, openHit: openHit, runSearch: runSearch, flushMoves: flushMoves, releaseCanvases: releaseCanvases };
 })();
 }
 
@@ -27408,6 +27561,29 @@ if (!KV.worker) {
     buzz('align', best);
     return best;
   }
+  // the board drawing with the dim veil and the routed net on it, built once per view; the screen copies it in place of the
+  // plain drawing while a track is drawn (one full-screen copy per pen frame instead of two)
+  KV.baseHook = function (B) {
+    var rt = ES.rt;
+    if (!rt) return null;
+    rt.inBase = false;
+    if (!B || !S.cur || !isPcb() || !rt.s) return null;
+    var tg = null; try { tg = routeTg(rt); } catch (err) { return null; }
+    if (!tg || !tg.anchors.length) return null;
+    var v = UI.view(), dark = S.theme === 'dark', W0 = B.c.width, H0 = B.c.height, key = [B.key, tg.net, dark, S.o.zones].join('#');
+    if (!rt.comp || rt.comp.key !== key) {
+      var dc = rt.comp ? rt.comp.c : KV.makeCanvas(W0, H0);
+      if (dc.width !== W0 || dc.height !== H0) { dc.width = W0; dc.height = H0; }
+      var dx = dc.getContext('2d');
+      dx.setTransform(1, 0, 0, 1, 0, 0); dx.globalAlpha = 1; dx.globalCompositeOperation = 'source-over'; dx.clearRect(0, 0, W0, H0); dx.drawImage(B.c, 0, 0);
+      dx.fillStyle = dark ? 'rgba(18,18,22,0.72)' : 'rgba(247,247,245,0.76)'; dx.fillRect(0, 0, W0, H0);
+      KV.applyScreen(dx, v);
+      if (S.cur.drawNet && tg.net) { try { S.cur.drawNet(dx, v, tg.net, { dark: dark, zones: S.o.zones }); } catch (err) { console.error(err); } }
+      rt.comp = { c: dc, key: key };
+    }
+    rt.inBase = true;
+    return rt.comp.c;
+  };
   function routeTargets(rt, ctx, v, P, dark) {
     var tg = routeTg(rt), i;
     if (!tg || !tg.anchors.length) return;
@@ -27418,6 +27594,8 @@ if (!KV.worker) {
     // into a canvas of their own and copied each frame (drawing a big net such as GND with its zones every frame was
     // most of a frame's time)
     var W0 = ctx.canvas.width, H0 = ctx.canvas.height, dkey = [v.scale, v.ox, v.oy, v.flip, W0, H0, tg.net, S.ver, dark, S.o.zones].join(',');
+    if (rt.inBase) { /* the screen copied the board with the veil and the net already on it (KV.baseHook) */ }
+    else {
     if (!rt.dim || rt.dim.key !== dkey) {
       var dc = rt.dim ? rt.dim.c : KV.makeCanvas(W0, H0);
       if (dc.width !== W0 || dc.height !== H0) { dc.width = W0; dc.height = H0; }
@@ -27430,6 +27608,7 @@ if (!KV.worker) {
       rt.dim = { c: dc, key: dkey };
     }
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.drawImage(rt.dim.c, 0, 0); ctx.restore();
+    }
     KV.applyScreen(ctx, v);
     ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineCap = 'round';
     // ratsnest of this net
@@ -28708,25 +28887,63 @@ if (!KV.worker) {
     }
     return T.stale;
   }
-  function updateRatsInfo() { var i = $('ratsinfo'); if (i) i.textContent = T.rats && isPcb() ? '안 이어진 연결 ' + T.rats.length + '개' : ''; }
+  // Ratsnest drawn the way it reads best: nets that have a copper zone (GND and other planes) are left out, since the zone
+  // fill makes those connections (shown again with T.ratsPlanes, or for the net that is picked / being routed); the rest are
+  // thin, quiet lines, long ones fainter, and the picked net strong on top. The lines of one view are drawn once into a
+  // path and reused while the view stays.
+  T.ratsPlanes = false;
+  function planeNets(d) {
+    if (d._planeNets) return d._planeNets;
+    var m = {}; ((d.items && d.items.zones) || []).forEach(function (z) { if (z.net && !z.keepout) m[z.net] = 1; });
+    return (d._planeNets = m);
+  }
+  function ratsSplit(d, rs) {
+    var pl = planeNets(d), shown = [], hidden = 0;
+    rs.forEach(function (r) { if (!T.ratsPlanes && pl[r.net]) hidden++; else shown.push(r); });
+    return { shown: shown, hidden: hidden };
+  }
+  function drawRats(ctx, v, d, dark) {
+    var rs = ratsFor(d); if (!rs || !rs.length) return;
+    var sp = T._rsplit && T._rsplit.rs === rs && T._rsplit.pl === T.ratsPlanes ? T._rsplit : (T._rsplit = { rs: rs, pl: T.ratsPlanes, v: ratsSplit(d, rs) });
+    var hl = S.net || (KV.EDIT && KV.EDIT.state && KV.EDIT.state.rt && KV.EDIT.state.rt.info ? KV.EDIT.state.rt.info.net : null);
+    var diag = Math.hypot(v.w || 1000, v.h || 800), quiet = dark ? 'rgba(200,210,222,' : 'rgba(70,96,130,';
+    ctx.save(); ctx.setLineDash([]); ctx.lineCap = 'round';
+    // short lines a little stronger than long ones (a long line crossing the board says little and covers a lot)
+    var bands = [[0, 0.18, hl ? 0.22 : 0.62], [0.18, 0.45, hl ? 0.16 : 0.42], [0.45, 1e9, hl ? 0.1 : 0.24]];
+    bands.forEach(function (b) {
+      ctx.strokeStyle = quiet + b[2] + ')'; ctx.lineWidth = 1; ctx.beginPath(); var any = false;
+      sp.v.shown.forEach(function (r) {
+        if (hl && r.net === hl) return;
+        var a = KV.w2s(v, r.a[0], r.a[1]), c = KV.w2s(v, r.b[0], r.b[1]), L = Math.hypot(c[0] - a[0], c[1] - a[1]) / diag;
+        if (L < b[0] || L >= b[1]) return;
+        ctx.moveTo(a[0], a[1]); ctx.lineTo(c[0], c[1]); any = true;
+      });
+      if (any) ctx.stroke();
+    });
+    // pad ends of the shown lines: small dots, so it reads which pads still wait for a track
+    ctx.fillStyle = quiet + (hl ? 0.25 : 0.7) + ')'; ctx.beginPath();
+    sp.v.shown.forEach(function (r) { if (hl && r.net === hl) return; [r.a, r.b].forEach(function (p) { var q = KV.w2s(v, p[0], p[1]); ctx.moveTo(q[0] + 1.6, q[1]); ctx.arc(q[0], q[1], 1.6, 0, 6.2832); }); });
+    ctx.fill();
+    if (hl) {
+      ctx.lineWidth = 2; ctx.strokeStyle = '#D9381E'; ctx.beginPath();
+      rs.forEach(function (r) { if (r.net !== hl) return; var a = KV.w2s(v, r.a[0], r.a[1]), b = KV.w2s(v, r.b[0], r.b[1]); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); });
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  T.ratsShown = function () { var d = S.cur; if (!d || d.type !== 'pcb' || !T.rats) return null; return ratsSplit(d, T.rats); };
+  function updateRatsInfo() {
+    var i = $('ratsinfo'); if (!i) return;
+    if (!(T.rats && isPcb())) { i.textContent = ''; return; }
+    var sp = ratsSplit(S.cur, T.rats);
+    i.textContent = '안 이어진 연결 ' + T.rats.length + '개' + (sp.hidden ? ' · 그중 ' + sp.hidden + '개는 구역(판)으로 이어질 연결이라 숨김' : '');
+  }
   T.overlay = function (ctx, v) {
     if (T.syncSwap) T.syncSwap();
     var d = S.cur; if (!d) return;
     KV.applyScreen(ctx, v);
     var dark = S.theme === 'dark';
-    if (d.type === 'pcb' && T.showRats) {
-      var rs = ratsFor(d);
-      if (rs && rs.length) {
-        ctx.save(); ctx.globalAlpha = 0.9; ctx.lineWidth = 1; ctx.setLineDash([]);
-        ctx.strokeStyle = dark ? '#F7F7F5' : '#1a6fd1';
-        ctx.beginPath();
-        var hl = S.net;
-        rs.forEach(function (r) { var a = KV.w2s(v, r.a[0], r.a[1]), b = KV.w2s(v, r.b[0], r.b[1]); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); });
-        ctx.stroke();
-        if (hl) { ctx.lineWidth = 2.5; ctx.strokeStyle = '#D9381E'; ctx.beginPath(); rs.forEach(function (r) { if (r.net !== hl) return; var a = KV.w2s(v, r.a[0], r.a[1]), b = KV.w2s(v, r.b[0], r.b[1]); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); }); ctx.stroke(); }
-        ctx.restore();
-      }
-    }
+    if (d.type === 'pcb' && T.showRats) drawRats(ctx, v, d, dark);
     // markers of the open result list on this sheet
     var ms = T.markers;
     if (ms && ms.length) {
@@ -29054,6 +29271,10 @@ if (!KV.worker) {
     cb.onchange = function () { T.showRats = cb.checked; UI.render(); };
     lab.appendChild(cb); lab.appendChild(document.createTextNode(' 안 이어진 연결선 (래츠네스트)'));
     sec.appendChild(lab);
+    var lab2 = el('label', 'chk pcbonly'), cb2 = el('input'); cb2.type = 'checkbox'; cb2.checked = T.ratsPlanes; cb2.id = 'ratsplanes';
+    cb2.onchange = function () { T.ratsPlanes = cb2.checked; T._rsplit = null; updateRatsInfo(); UI.render(); };
+    lab2.appendChild(cb2); lab2.appendChild(document.createTextNode(' 구역(GND 판) 네트 연결선도 보기'));
+    sec.appendChild(lab2);
     var ri = el('div', 'stat pcbonly'); ri.id = 'ratsinfo'; sec.appendChild(ri);
     var ex = aside.querySelector('#shot'); var before = ex ? ex.closest('.sec') : null;
     aside.insertBefore(sec, before);
@@ -32274,6 +32495,8 @@ if (!KV.worker) {
   if (aside) aside.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('button'); if (!on || !b || b.closest('.head')) return;
     if (!body.classList.contains('hasdoc') || b.closest('#recentsec, .rcard, #doctabs .on')) return;
+    // only a real action closes it; 더보기, section headers, chips and stars keep it open
+    if (b.closest('.qmore, h2, .htheme, .rstar, .rdel') || !b.closest('#toolsec, #fexp, #selbtn, #found, .fgrid, #docsec')) return;
     setTimeout(function () { if (!document.querySelector('#edlg')) body.classList.remove('aside-open'); }, 250);
   });
   var f = $('file'); if (f) f.addEventListener('change', function () { body.classList.remove('aside-open'); });
@@ -32647,7 +32870,7 @@ if (!KV.worker) {
   };
   var DESC = {}; Object.keys(NEW).forEach(function (k) { DESC[NEW[k][0]] = NEW[k][1]; });
   // shown first; the rest wait behind 더보기 (and come out once used often)
-  var PRIMARY = { '거리 재기': 1, '3D 보기': 1, '설계 규칙 검사': 1, '구역 채우기': 1, '찾기': 1, '부품 넣기': 1, '제조 파일': 1, '전기 규칙 검사': 1, '번호 매기기': 1, 'PCB에 반영': 1, '부품 목록 (BOM)': 1, '넷리스트': 1, '라이브러리 관리': 1 };
+  var PRIMARY = { '거리 재기': 1, '3D 보기': 1, '설계 규칙 검사': 1, '구역 채우기': 1, '찾기': 1, '부품 넣기': 1, '제조 파일': 1, '전기 규칙 검사': 1, '번호 매기기': 1, 'PCB에 반영': 1, '부품 목록 (BOM)': 1, '넷리스트': 1, '라이브러리 관리': 1, '풋프린트 갱신': 1 };
   function plain(t) { t = String(t || '').trim(); if (NEW[t]) return NEW[t][0]; if (DESC[t]) return t; if (NAME[t]) t = NAME[t]; else { var i = t.indexOf(' · '); if (i > 0) t = t.slice(0, i).trim(); } return NEW[t] ? NEW[t][0] : t; }
   // how often people reach for each (KiCad habits), used until this iPad has its own counts
   var RANK = ['거리 재기', '3D 보기', '설계 규칙 검사', '구역 채우기', '찾기', '부품 넣기', '제조 파일', '전기 규칙 검사', '번호 매기기', 'PCB에 반영', '부품 목록 (BOM)', '넷리스트', '라이브러리 관리',
@@ -32659,7 +32882,7 @@ if (!KV.worker) {
     var sec = $('toolsec'); if (!sec || sorting) return;
     sorting = true;
     try {
-      var h = sec.querySelector('h2'); if (h && h.textContent !== '도구') h.textContent = '도구';
+      var h = sec.querySelector('h2'); if (h && h.textContent !== '도구 · Tools') h.textContent = '도구 · Tools';
       var ms = $('measure'), mc = $('mclear'), mo = $('mout');
       if (ms && !sec.contains(ms)) {
         var oldSec = ms.closest('.sec');
@@ -33173,6 +33396,104 @@ if (!KV.worker) {
 })();
 }
 
+// ===== round7.js =====
+if (!KV.worker) {
+// Round 7: back to the old drawer and deeper into it. The document list (회로도 / PCB files) is at the top again with bigger
+// text, file and export groups sit at the bottom, the dark switch moves into the drawer head, and the start screen is the
+// STEP VIEWER layout: framed app, fixed drawer, the drop frame in the middle and the controls panel open at the bottom right.
+(function () {
+  'use strict';
+  var V = window.KiCadViewer; if (!V || !document.getElementById('fbar')) return;
+  var KV = V.KV, UI = KV.UI, body = document.body, html = document.documentElement;
+  var $ = function (id) { return document.getElementById(id); };
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function S() { return UI.S; }
+  var aside = document.querySelector('aside'), scroll = aside && aside.querySelector('.scroll');
+  if (!scroll) return;
+
+  // ---------- 2: document list at the top instead of the 회로도 / PCB tabs ----------
+  var tabs = $('doctabs'); if (tabs) tabs.classList.add('gone');
+  var docSec = el('div', 'sec'); docSec.id = 'docsec';
+  docSec.appendChild(el('h2', '', '문서 · Documents'));
+  var files = $('files'); if (files) docSec.appendChild(files);
+  docSec.appendChild(el('div', 'dempty', '열린 문서 없음 · 아래 파일에서 열기'));
+  scroll.insertBefore(docSec, scroll.firstChild);
+
+  // ---------- 3 / 9: file and export groups at the bottom ----------
+  var fileSec = $('open') ? $('open').closest('.sec') : null, expSec = null;
+  if (fileSec) {
+    var h = fileSec.querySelector('h2'); if (h) h.textContent = '파일 · File';
+    var w = $('warns'); if (w) docSec.appendChild(w);
+    var fexp = $('fexp');
+    if (fexp) {
+      expSec = el('div', 'sec'); expSec.id = 'expsec';
+      expSec.appendChild(el('h2', '', '내보내기 · Export'));
+      var lbl = fexp.previousElementSibling; if (lbl && lbl.classList.contains('flbl')) lbl.remove();
+      expSec.appendChild(fexp);
+    }
+  }
+  var rs = $('recentsec'); if (rs) { var rh = rs.querySelector('h2'); if (rh) rh.textContent = '최근 · Recent'; }
+  function secOf(id) { var e = $(id); return e ? (e.classList.contains('sec') ? e : e.closest('.sec')) : null; }
+  function headSec(word) {
+    var ss = scroll.querySelectorAll(':scope > .sec');
+    for (var i = 0; i < ss.length; i++) { var t = ss[i].querySelector('h2'); if (t && t.textContent.split('·')[0].trim() === word) return ss[i]; }
+    return null;
+  }
+  function order() {
+    var first = [docSec, secOf('dims'), secOf('sel'), secOf('q')], last = [rs, fileSec, expSec];
+    var mid = [], tool = $('toolsec');
+    Array.prototype.forEach.call(scroll.children, function (c) { if (first.indexOf(c) < 0 && last.indexOf(c) < 0 && c !== tool) mid.push(c); });
+    var want = first.concat(tool ? [tool] : [], mid, last).filter(Boolean);
+    var now = Array.prototype.slice.call(scroll.children);
+    var same = want.length === now.length && want.every(function (c, i) { return now[i] === c; });
+    if (!same) want.forEach(function (c) { scroll.appendChild(c); });
+  }
+  order();
+
+  // ---------- 25: light / dark switch in the drawer head (out of the top bar) ----------
+  var head = aside.querySelector('.head');
+  var tb = el('button', 'htheme'); tb.type = 'button';
+  function isDark() { return body.classList.contains('dark-ui'); }
+  function syncTheme() { tb.textContent = isDark() ? '☀' : '☾'; tb.title = isDark() ? '밝은 화면으로' : '어두운 화면으로'; tb.setAttribute('aria-label', tb.title); }
+  tb.onclick = function (e) { e.stopPropagation(); if (KV.setDarkUI) KV.setDarkUI(!isDark()); syncTheme(); };
+  if (head) head.appendChild(tb);
+  syncTheme();
+
+  // ---------- 8: top bar — ☰ ↶ ↷ ⤓ ⋯, then the layer chip last ----------
+  var fbar = $('fbar'), qs = $('qstate');
+  if (fbar && qs) ['.fsave', '.fmore'].forEach(function (s) { var b = fbar.querySelector(s); if (b) fbar.insertBefore(b, qs); });
+
+  // ---------- 1: start screen ----------
+  var drop = $('drop'), o2 = $('open2');
+  if (drop) {
+    var t = drop.querySelector(':scope > .t'), m = drop.querySelector(':scope > .m');
+    if (t) t.textContent = 'KiCad 파일을 여기에 놓기';
+    if (m) m.textContent = '.kicad_pro · .kicad_pcb · .kicad_sch · .zip — 여러 개 가능';
+    var rest = $('restore');
+    if (o2) { o2.classList.remove('pri'); o2.textContent = '파일 고르기…'; drop.insertBefore(o2, rest && rest.parentNode === drop ? rest : null); }
+  }
+  var wasStart = null, helpByStart = false;
+  function sync() {
+    var st = !S().cur;
+    if (st !== wasStart) {
+      wasStart = st;
+      html.classList.toggle('kvstart', st);
+      if (st) { if (!body.classList.contains('show-help')) { body.classList.add('show-help'); helpByStart = true; } }
+      else if (helpByStart) { body.classList.remove('show-help'); helpByStart = false; }
+      setTimeout(function () { try { if (V.resize) V.resize(); window.dispatchEvent(new Event("resize")); } catch (e) { /* */ } }, 30);
+    }
+    docSec.classList.toggle('nodocs', !S().files.length);
+    order(); syncTheme();
+  }
+  KV.round7 = { sync: sync, order: order };
+  var E = KV.EDIT;
+  if (E && E.stateHooks) E.stateHooks.push(sync);
+  if (E && E.barHooks) E.barHooks.push(sync);
+  setInterval(sync, 700);
+  sync();
+})();
+}
+
 // ===== native.js =====
 if (!KV.worker) {
 // ---------- native iPad shell (ios/): Apple Pencil double tap / squeeze, saving through the share sheet, files opened from Files ----------
@@ -33313,7 +33634,7 @@ if (!KV.worker) {
 })();
 }
 })();
-if (typeof window !== 'undefined' && typeof document !== 'undefined') { window.KV_BUILD = '9bd02444ef39'; if ('serviceWorker' in navigator && location.protocol !== 'file:') { window.addEventListener('load', function () { var had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function (e) { console.warn('offline cache off', e); }); navigator.serviceWorker.addEventListener('controllerchange', function () { if (!had) return; var n = document.createElement('div'); n.id = 'kvupd'; n.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99999;background:#fff;border:1px solid #999;border-radius:8px;padding:8px 12px;font:14px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.15)'; n.textContent = '새 버전 · New version — '; var b = document.createElement('button'); b.textContent = '다시 불러오기 · Reload'; b.style.cssText = 'min-height:36px;margin-left:6px'; b.onclick = function () { location.reload(); }; n.appendChild(b); document.body.appendChild(n); }); }); } }
+if (typeof window !== 'undefined' && typeof document !== 'undefined') { window.KV_BUILD = '146f7ae59db0'; if ('serviceWorker' in navigator && location.protocol !== 'file:') { window.addEventListener('load', function () { var had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function (e) { console.warn('offline cache off', e); }); navigator.serviceWorker.addEventListener('controllerchange', function () { if (!had) return; var n = document.createElement('div'); n.id = 'kvupd'; n.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99999;background:#fff;border:1px solid #999;border-radius:8px;padding:8px 12px;font:14px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.15)'; n.textContent = '새 버전 · New version — '; var b = document.createElement('button'); b.textContent = '다시 불러오기 · Reload'; b.style.cssText = 'min-height:36px;margin-left:6px'; b.onclick = function () { location.reload(); }; n.appendChild(b); document.body.appendChild(n); }); }); } }
 
 </script>
 </body>

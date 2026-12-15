@@ -5,7 +5,7 @@
 //    install, never in the way of the page) and on its first use;
 //  - a new version (new cache name) deletes the old caches when it takes over.
 // Same-origin files are served from the cache and refreshed in the background.
-var CACHE = 'kicad-app-9bd02444ef39', LIBCACHE = 'kicad-lib-2b1e3622e642', LIBINDEX = 'libindex.json';
+var CACHE = 'kicad-app-146f7ae59db0', LIBCACHE = 'kicad-lib-2b1e3622e642', LIBINDEX = 'libindex.json';
 var SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png', './deflib.json'];
 function fresh(u) { return fetch(new Request(u, { cache: 'reload' })).then(function (r) { if (!r.ok) throw new Error(u + ' ' + r.status); return r; }); }
 self.addEventListener('install', function (e) {

@@ -1,0 +1,58 @@
+# Builds the native iPad app (ios/) on a GitHub macOS runner: no Mac needed.
+# Output (Actions run -> Artifacts): KiCadPad-unsigned.ipa (sign + install with a sideloading tool), simulator screenshot, self-test report.
+name: iPad app
+on:
+  push:
+    paths: ['ios/**', 'index.html', 'libindex.json', '.github/workflows/ios.yml']
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Put the web app into the app bundle
+        run: |
+          set -e
+          mkdir -p ios/KiCadPad/Web
+          cp -R index.html libindex.json manifest.webmanifest icons version.txt ios/KiCadPad/Web/
+          sips -z 1024 1024 icons/icon-512.png --out ios/KiCadPad/Assets.xcassets/AppIcon.appiconset/icon-1024.png
+      - name: Generate the Xcode project
+        run: |
+          brew install xcodegen
+          cd ios && xcodegen generate
+          xcodebuild -version
+      - name: Build for the iPad simulator
+        run: |
+          set -o pipefail
+          cd ios && xcodebuild -project KiCadPad.xcodeproj -scheme KiCadPad -sdk iphonesimulator -configuration Debug -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error|warning: .*Swift|BUILD" | tail -60
+      - name: Build for iPad (unsigned .ipa)
+        run: |
+          set -o pipefail
+          cd ios && xcodebuild -project KiCadPad.xcodeproj -scheme KiCadPad -sdk iphoneos -configuration Release -derivedDataPath build/dev CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | grep -E "error|BUILD" | tail -40
+          mkdir -p Payload && cp -R build/dev/Build/Products/Release-iphoneos/KiCadPad.app Payload/
+          zip -qry ../KiCadPad-unsigned.ipa Payload && ls -l ../KiCadPad-unsigned.ipa
+      - name: Run in the iPad simulator (self test)
+        run: |
+          set -e
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; c=[x for k,v in sorted(d.items()) if 'iOS' in k for x in v if x['name'].startswith('iPad Pro')] or [x for k,v in sorted(d.items()) if 'iOS' in k for x in v if 'iPad' in x['name']]; print(c[-1]['udid'])")
+          echo "simulator $UDID"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" ios/build/sim/Build/Products/Debug-iphonesimulator/KiCadPad.app
+          xcrun simctl launch "$UDID" io.github.leeseunghun057.kicadpad -selftest
+          C=$(xcrun simctl get_app_container "$UDID" io.github.leeseunghun057.kicadpad data)
+          for i in $(seq 1 45); do [ -f "$C/Documents/selftest.json" ] && break; sleep 2; done
+          sleep 3
+          xcrun simctl io "$UDID" screenshot screenshot.png
+          cp "$C/Documents/selftest.json" selftest.json
+          python3 ios/selftest_check.py selftest.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: KiCadPad-ipad
+          path: |
+            KiCadPad-unsigned.ipa
+            selftest.json
+            screenshot.png
+          if-no-files-found: warn

@@ -31069,8 +31069,72 @@ if (!KV.worker) {
   })();
 })();
 }
+
+// ===== native.js =====
+if (!KV.worker) {
+// ---------- native iPad shell (ios/): Apple Pencil double tap / squeeze, saving through the share sheet, files opened from Files ----------
+// Only does anything inside the app built from ios/ (WKWebView with the kvNative message handler); in Safari and the PWA it is inert.
+(function () {
+  var mh = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.kvNative;
+  KV.native = !!mh;
+  if (!mh) return;
+  var UI = KV.UI, EDIT = KV.EDIT;
+  document.documentElement.classList.add('native');
+  function post(msg) { try { mh.postMessage(msg); return true; } catch (x) { return false; } }
+  function b64(blob) {
+    return new Promise(function (res, rej) {
+      var r = new FileReader();
+      r.onload = function () { var s = String(r.result), i = s.indexOf(','); res(i >= 0 ? s.slice(i + 1) : s); };
+      r.onerror = function () { rej(r.error); };
+      r.readAsDataURL(blob);
+    });
+  }
+  function saveFiles(list) {
+    return Promise.all(list.map(function (f) { return b64(f.blob).then(function (d) { return { name: String(f.name || 'file').replace(/[\\/:*?"<>|]/g, '_'), data: d }; }); }))
+      .then(function (files) { if (!post({ type: 'save', files: files })) throw new Error('native save unavailable'); });
+  }
+  // the editor saves through navigator.share (iPad) or an <a download> click; both go to the native share sheet here
+  try {
+    Object.defineProperty(navigator, 'canShare', { configurable: true, value: function (d) { return !!(d && d.files && d.files.length); } });
+    Object.defineProperty(navigator, 'share', { configurable: true, value: function (d) {
+      if (!d || !d.files || !d.files.length) return Promise.reject(new Error('nothing to share'));
+      return saveFiles(Array.prototype.map.call(d.files, function (f) { return { name: f.name, blob: f }; }));
+    } });
+  } catch (x) { /* read-only navigator: <a download> path below still works */ }
+  var aClick = HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click = function () {
+    if (this.hasAttribute('download') && /^blob:/.test(this.href)) {
+      var name = this.getAttribute('download') || 'file', href = this.href;
+      fetch(href).then(function (r) { return r.blob(); }).then(function (blob) { return saveFiles([{ name: name, blob: blob }]); })
+        .catch(function (e) { if (UI && UI.status) UI.status('저장하지 못함: ' + (e && e.message || e), 'err'); });
+      return;
+    }
+    return aClick.apply(this, arguments);
+  };
+  // Apple Pencil: double tap = previous tool (the ⇄ button), squeeze (Pencil Pro) = undo
+  window.KV_pencil = function (kind) {
+    if (!EDIT || !UI || !UI.S.cur) return 'no-doc';
+    if (kind === 'tap') { EDIT.prevTool(); if (KV.TOOLS && KV.TOOLS.syncSwap) KV.TOOLS.syncSwap(); return 'tool:' + EDIT.state.tool; }
+    if (kind === 'squeeze') { EDIT.undo(); return 'undo'; }
+    return 'unknown';
+  };
+  // a file opened with this app from Files / another app (native passes name + base64)
+  window.KV_openNative = function (list) {
+    var files = (list || []).map(function (f) {
+      var bin = atob(f.data), u = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      return new File([u], f.name, { type: 'application/octet-stream' });
+    });
+    if (files.length && UI && UI.loadFiles) UI.loadFiles(files);
+    return files.length;
+  };
+  // the ⇄ button stays (it also works with a finger); its hint names the Pencil now
+  var sb = document.getElementById('swapbtn'); if (sb) sb.title = '이전 도구로 바꾸기 · 애플펜슬 두 번 탭 · ` 키';
+  post({ type: 'ready', build: window.KV_BUILD || '' });
 })();
-if (typeof window !== 'undefined' && typeof document !== 'undefined') { window.KV_BUILD = '89344c157910'; if ('serviceWorker' in navigator && location.protocol !== 'file:') { window.addEventListener('load', function () { var had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function (e) { console.warn('offline cache off', e); }); navigator.serviceWorker.addEventListener('controllerchange', function () { if (!had) return; var n = document.createElement('div'); n.id = 'kvupd'; n.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99999;background:#fff;border:1px solid #999;border-radius:8px;padding:8px 12px;font:14px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.15)'; n.textContent = '새 버전 · New version — '; var b = document.createElement('button'); b.textContent = '다시 불러오기 · Reload'; b.style.cssText = 'min-height:36px;margin-left:6px'; b.onclick = function () { location.reload(); }; n.appendChild(b); document.body.appendChild(n); }); }); } }
+}
+})();
+if (typeof window !== 'undefined' && typeof document !== 'undefined') { window.KV_BUILD = '088f6971029e'; if ('serviceWorker' in navigator && location.protocol !== 'file:') { window.addEventListener('load', function () { var had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function (e) { console.warn('offline cache off', e); }); navigator.serviceWorker.addEventListener('controllerchange', function () { if (!had) return; var n = document.createElement('div'); n.id = 'kvupd'; n.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99999;background:#fff;border:1px solid #999;border-radius:8px;padding:8px 12px;font:14px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.15)'; n.textContent = '새 버전 · New version — '; var b = document.createElement('button'); b.textContent = '다시 불러오기 · Reload'; b.style.cssText = 'min-height:36px;margin-left:6px'; b.onclick = function () { location.reload(); }; n.appendChild(b); document.body.appendChild(n); }); }); } }
 
 </script>
 </body>

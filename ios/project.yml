@@ -1,0 +1,30 @@
+# XcodeGen spec for the native iPad shell around the web app (no Mac needed: CI runs `xcodegen` on a macOS runner).
+name: KiCadPad
+options:
+  bundleIdPrefix: io.github.leeseunghun057
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  KiCadPad:
+    type: application
+    platform: iOS
+    sources:
+      - path: KiCadPad
+        excludes: ["Web/**"]
+      - path: KiCadPad/Web
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.leeseunghun057.kicadpad
+        TARGETED_DEVICE_FAMILY: "2"
+        INFOPLIST_FILE: KiCadPad/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_STYLE: Automatic
+        GENERATE_INFOPLIST_FILE: NO

@@ -1,0 +1,4 @@
+KiCadPad/Web/
+*.xcodeproj/
+build/
+KiCadPad/Assets.xcassets/AppIcon.appiconset/*.png

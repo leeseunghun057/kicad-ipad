@@ -1,0 +1,224 @@
+import UIKit
+import WebKit
+
+/// Holds the web app full screen and connects it to iPad features the browser cannot reach:
+/// Apple Pencil double tap / squeeze, saving to Files through the share sheet, files opened with the app.
+final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, UIPencilInteractionDelegate {
+    private var webView: WKWebView!
+    private var ready = false
+    private var pendingOpen: [URL] = []
+    private let selfTest = ProcessInfo.processInfo.arguments.contains("-selftest")
+    private var savedInTest: [String] = []
+    private static let paper = UIColor(red: 0xF7 / 255, green: 0xF7 / 255, blue: 0xF5 / 255, alpha: 1)
+
+    override func loadView() {
+        let cfg = WKWebViewConfiguration()
+        let webRoot = Bundle.main.resourceURL!.appendingPathComponent("Web")
+        cfg.setURLSchemeHandler(SchemeHandler(root: webRoot), forURLScheme: SchemeHandler.scheme)
+        cfg.userContentController.add(WeakHandler(self), name: "kvNative")
+        cfg.websiteDataStore = .default()
+        cfg.allowsInlineMediaPlayback = true
+        cfg.defaultWebpagePreferences.preferredContentMode = .desktop
+        let wv = WKWebView(frame: .zero, configuration: cfg)
+        wv.navigationDelegate = self
+        wv.uiDelegate = self
+        wv.allowsLinkPreview = false
+        wv.allowsBackForwardNavigationGestures = false
+        wv.scrollView.bounces = false
+        wv.scrollView.contentInsetAdjustmentBehavior = .never
+        wv.isOpaque = false
+        wv.backgroundColor = Self.paper
+        if #available(iOS 16.4, *) { wv.isInspectable = true }
+        webView = wv
+
+        let root = UIView()
+        root.backgroundColor = Self.paper
+        root.addSubview(wv)
+        wv.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            wv.leadingAnchor.constraint(equalTo: root.safeAreaLayoutGuide.leadingAnchor),
+            wv.trailingAnchor.constraint(equalTo: root.safeAreaLayoutGuide.trailingAnchor),
+            wv.topAnchor.constraint(equalTo: root.safeAreaLayoutGuide.topAnchor),
+            wv.bottomAnchor.constraint(equalTo: root.bottomAnchor),
+        ])
+        let pencil = UIPencilInteraction()
+        pencil.delegate = self
+        root.addInteraction(pencil)
+        view = root
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        webView.load(URLRequest(url: URL(string: "\(SchemeHandler.scheme)://app/index.html")!))
+        if selfTest { DispatchQueue.main.asyncAfter(deadline: .now() + 25) { [weak self] in self?.runSelfTest(reason: "timeout") } }
+    }
+
+    override var prefersHomeIndicatorAutoHidden: Bool { true }
+
+    // MARK: Apple Pencil
+
+    func pencilInteractionDidTap(_ interaction: UIPencilInteraction) {
+        // iOS 16 – 17.4 (on 17.5+ the newer method below is called instead)
+        if UIPencilInteraction.preferredTapAction == .ignore { return }
+        pencil("tap")
+    }
+
+    @available(iOS 17.5, *)
+    func pencilInteraction(_ interaction: UIPencilInteraction, didReceiveTap tap: UIPencilInteraction.Tap) {
+        if UIPencilInteraction.preferredTapAction == .ignore { return }
+        pencil("tap")
+    }
+
+    @available(iOS 17.5, *)
+    func pencilInteraction(_ interaction: UIPencilInteraction, didReceiveSqueeze squeeze: UIPencilInteraction.Squeeze) {
+        guard squeeze.phase == .ended else { return }
+        if UIPencilInteraction.preferredSqueezeAction == .ignore { return }
+        pencil("squeeze")
+    }
+
+    private func pencil(_ kind: String, done: ((String) -> Void)? = nil) {
+        webView.evaluateJavaScript("window.KV_pencil ? window.KV_pencil('\(kind)') : 'not-ready'") { r, _ in done?((r as? String) ?? "error") }
+    }
+
+    // MARK: files opened with the app
+
+    func open(urls: [URL]) {
+        if !ready { pendingOpen += urls; return }
+        var list: [[String: String]] = []
+        for u in urls {
+            let scoped = u.startAccessingSecurityScopedResource()
+            defer { if scoped { u.stopAccessingSecurityScopedResource() } }
+            if let d = try? Data(contentsOf: u) { list.append(["name": u.lastPathComponent, "data": d.base64EncodedString()]) }
+        }
+        guard !list.isEmpty, let json = try? JSONSerialization.data(withJSONObject: list), let s = String(data: json, encoding: .utf8) else { return }
+        webView.evaluateJavaScript("window.KV_openNative && window.KV_openNative(\(s))", completionHandler: nil)
+    }
+
+    // MARK: messages from the page
+
+    func userContentController(_ ucc: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard let body = message.body as? [String: Any], let type = body["type"] as? String else { return }
+        switch type {
+        case "ready":
+            ready = true
+            let p = pendingOpen; pendingOpen = []
+            if !p.isEmpty { open(urls: p) }
+            if selfTest { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.runSelfTest(reason: "ready") } }
+        case "save":
+            save(files: body["files"] as? [[String: Any]] ?? [])
+        default: break
+        }
+    }
+
+    private func save(files: [[String: Any]]) {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("save-\(UUID().uuidString)", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        var urls: [URL] = []
+        for f in files {
+            guard let name = f["name"] as? String, let b = f["data"] as? String, let d = Data(base64Encoded: b) else { continue }
+            let safe = name.replacingOccurrences(of: "/", with: "_")
+            let u = dir.appendingPathComponent(safe.isEmpty ? "file" : safe)
+            if (try? d.write(to: u)) != nil { urls.append(u) }
+        }
+        guard !urls.isEmpty else { return }
+        if selfTest { savedInTest += urls.map { $0.lastPathComponent }; return }
+        let share = UIActivityViewController(activityItems: urls, applicationActivities: nil)
+        if let pop = share.popoverPresentationController {
+            pop.sourceView = view
+            pop.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.maxY - 60, width: 1, height: 1)
+            pop.permittedArrowDirections = [.down]
+        }
+        present(share, animated: true)
+    }
+
+    // MARK: JavaScript dialogs (the editor asks before discarding unsaved work)
+
+    func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
+        let a = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+        a.addAction(UIAlertAction(title: "확인", style: .default) { _ in completionHandler() })
+        present(a, animated: true)
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+        let a = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+        a.addAction(UIAlertAction(title: "취소", style: .cancel) { _ in completionHandler(false) })
+        a.addAction(UIAlertAction(title: "확인", style: .default) { _ in completionHandler(true) })
+        present(a, animated: true)
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (String?) -> Void) {
+        let a = UIAlertController(title: nil, message: prompt, preferredStyle: .alert)
+        a.addTextField { $0.text = defaultText }
+        a.addAction(UIAlertAction(title: "취소", style: .cancel) { _ in completionHandler(nil) })
+        a.addAction(UIAlertAction(title: "확인", style: .default) { _ in completionHandler(a.textFields?.first?.text) })
+        present(a, animated: true)
+    }
+
+    // links that leave the app (library sources, help pages) open in Safari
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        if let u = action.request.url, action.targetFrame?.isMainFrame != false, let s = u.scheme, s == "http" || s == "https", action.navigationType == .linkActivated {
+            UIApplication.shared.open(u); decisionHandler(.cancel); return
+        }
+        decisionHandler(.allow)
+    }
+
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let u = action.request.url, u.scheme == "http" || u.scheme == "https" { UIApplication.shared.open(u) }
+        return nil
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { webView.reload() }
+
+    // MARK: self test (CI: simulator run with -selftest writes Documents/selftest.json)
+
+    private var testRan = false
+    private func runSelfTest(reason: String) {
+        if testRan { return }
+        testRan = true
+        let js = """
+        const out = { reason: '\(reason)', build: window.KV_BUILD || '', href: location.href, ua: navigator.userAgent };
+        const V = window.KiCadViewer, KV = V && V.KV;
+        out.app = !!KV; out.native = !!(KV && KV.native);
+        out.idb = await new Promise(r => { try { const q = indexedDB.open('kv-selftest', 1); q.onsuccess = () => { q.result.close(); r(true); }; q.onerror = () => r(String(q.error)); } catch (e) { r(String(e)); } });
+        out.libindex = await fetch('libindex.json').then(x => x.ok ? x.text().then(t => t.length) : 'status ' + x.status).catch(e => String(e));
+        const pcb = '(kicad_pcb (version 20240108) (generator "selftest") (general (thickness 1.6)) (layers (0 "F.Cu" signal) (31 "B.Cu" signal) (44 "Edge.Cuts" user)) (net 0 "") (net 1 "N1") (gr_rect (start 0 0) (end 20 20) (stroke (width 0.1) (type default)) (fill none) (layer "Edge.Cuts")))';
+        out.opened = window.KV_openNative ? window.KV_openNative([{ name: 'selftest.kicad_pcb', data: btoa(pcb) }]) : 'no hook';
+        for (let i = 0; i < 50 && !(KV && KV.UI.S.cur); i++) await new Promise(r => setTimeout(r, 100));
+        out.doc = KV && KV.UI.S.cur ? (KV.UI.S.cur.type || 'open') : null;
+        if (KV && KV.EDIT) { KV.EDIT.setTool('route'); KV.EDIT.setTool('select'); }
+        out.toolBefore = KV && KV.EDIT ? KV.EDIT.state.tool : null;
+        out.shared = await navigator.share({ files: [new File(['(kicad_pcb)'], 'saved.kicad_pcb')] }).then(() => 'ok', e => String(e));
+        out.errors = (window.KV_errors || []).length;
+        return JSON.stringify(out);
+        """
+        webView.callAsyncJavaScript(js, arguments: [:], in: nil, in: .page) { [weak self] result in
+            guard let self = self else { return }
+            var report: [String: Any] = [:]
+            switch result {
+            case .success(let v): if let s = v as? String, let d = s.data(using: .utf8), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] { report = o }
+            case .failure(let e): report["jsError"] = String(describing: e)
+            }
+            // the native Pencil path: the same call a double tap makes
+            self.pencil("tap") { tapResult in
+                report["pencilTap"] = tapResult
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                    report["saved"] = self.savedInTest
+                    let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+                    if let d = try? JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys]) {
+                        try? d.write(to: docs.appendingPathComponent("selftest.json"))
+                    }
+                    NSLog("KVSELFTEST %@", String(data: (try? JSONSerialization.data(withJSONObject: report)) ?? Data(), encoding: .utf8) ?? "")
+                }
+            }
+        }
+    }
+}
+
+/// WKUserContentController keeps its handlers alive; this breaks the cycle with the view controller.
+private final class WeakHandler: NSObject, WKScriptMessageHandler {
+    weak var target: WKScriptMessageHandler?
+    init(_ t: WKScriptMessageHandler) { target = t }
+    func userContentController(_ ucc: WKUserContentController, didReceive message: WKScriptMessage) {
+        target?.userContentController(ucc, didReceive: message)
+    }
+}

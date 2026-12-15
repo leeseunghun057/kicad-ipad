@@ -174,12 +174,12 @@ canvas{display:block;position:absolute;left:0;top:0;width:100%;height:100%;z-ind
 #side-wrap>*{pointer-events:auto}
 #side-reopen{writing-mode:vertical-rl;padding:10px 6px;border:1px solid var(--ink);background:var(--paper);font-family:var(--font-mono);font-size:10.5px;letter-spacing:.12em}
 #side-reopen:hover{background:var(--ink);color:var(--paper)}
-#side-panel{position:relative;width:316px;height:100%;max-height:100%;border:1px solid var(--hair);background:rgba(247,247,245,.96);display:flex;flex-direction:column;padding:10px 12px;min-height:0}
+#side-panel{position:relative;width:316px;height:auto;max-height:100%;border:1px solid var(--hair);background:rgba(247,247,245,.96);display:flex;flex-direction:column;padding:10px 12px;min-height:0}
 .parts-top{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid var(--hair);padding-bottom:7px;margin-bottom:8px;flex:none}
 .parts-title{font-family:var(--font-mono);font-size:10px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2)}
 #side-close{padding:1px 6px;font-size:10.5px;line-height:1.3}
 .parts-actions{margin-bottom:8px;flex:none}
-#layers,#tree{flex:1;min-height:0;overflow-y:auto;font-size:12px;scrollbar-width:thin;scrollbar-color:#c8c8c8 transparent}
+#layers,#tree{flex:0 1 auto;min-height:0;overflow-y:auto;font-size:12px;scrollbar-width:thin;scrollbar-color:#c8c8c8 transparent}
 #layers:empty::after,#tree:empty::after{content:"불러온 파일이 없습니다";font-family:var(--font-mono);font-size:10.5px;color:var(--ink-2)}
 .rs-w{position:absolute;left:-4px;top:0;bottom:8px;width:8px;cursor:ew-resize;z-index:3}
 .rs-w::after{content:"";position:absolute;left:3px;top:50%;transform:translateY(-50%);width:2px;height:26px;background:var(--ink);opacity:0;transition:opacity .15s ease}
@@ -25004,11 +25004,30 @@ if (!KV.worker) {
     return v;
   }
   function fitView(v, bb, fill) {
-    var w = Math.max(bb[2] - bb[0], 1e-3), h = Math.max(bb[3] - bb[1], 1e-3), cw = Math.max(S.cw - sidePad(), 50), ch = Math.max(S.ch, 50);
+    var w = Math.max(bb[2] - bb[0], 1e-3), h = Math.max(bb[3] - bb[1], 1e-3), a = freeArea();
+    var cw = Math.max(a[2] - a[0], 50), ch = Math.max(a[3] - a[1], 50);
     v.scale = clampScale(Math.min(cw / w, ch / h) * (fill || 0.88));
-    var cx = (bb[0] + bb[2]) / 2, cy = (bb[1] + bb[3]) / 2;
-    v.ox = v.flip ? cw / 2 + cx * v.scale : cw / 2 - cx * v.scale;
-    v.oy = ch / 2 - cy * v.scale;
+    var cx = (bb[0] + bb[2]) / 2, cy = (bb[1] + bb[3]) / 2, mx = a[0] + cw / 2, my = a[1] + ch / 2;
+    v.ox = v.flip ? mx + cx * v.scale : mx - cx * v.scale;
+    v.oy = my - cy * v.scale;
+  }
+  // the part of the canvas not covered by the edit toolbar (bottom) and the open right-hand panel:
+  // beside the panel when there is room, otherwise below it, whichever leaves the bigger area
+  function freeArea() {
+    var W = S.cw, H = S.ch, bot = 0, cv = $('cv'), top0 = 0;
+    try {
+      var r0 = cv.getBoundingClientRect(); top0 = r0.top;
+      var eb = $('edbar');
+      if (eb && eb.offsetParent && !eb.classList.contains('hidden')) { var er = eb.getBoundingClientRect(); if (er.height > 0) bot = Math.max(0, Math.min(H * 0.4, r0.bottom - er.top + 8)); }
+    } catch (e) { /* */ }
+    var side = $('side-panel'), open = side && !side.classList.contains('hidden');
+    var beside = [0, 0, W - sidePad(), H - bot];
+    if (!open) return beside;
+    var below = null;
+    try { var sr = side.getBoundingClientRect(); if (sr.height > 0) { var t = Math.max(0, sr.bottom - top0 + 8); if (t < H - bot - 80) below = [0, t, W, H - bot]; } } catch (e) { /* */ }
+    if (!below) return beside;
+    var area = function (r) { return Math.max(0, r[2] - r[0]) * Math.max(0, r[3] - r[1]); };
+    return area(below) > area(beside) ? below : beside;
   }
   // width taken by the open right-hand panel (not reserved on narrow screens)
   function sidePad() {
@@ -26160,6 +26179,20 @@ if (!KV.worker) {
     if (se) { c = [snapG(c[0]), snapG(c[1])]; edit('회전', function () { KV.SymEdit.rotate(se.symEdit.meta, n, c[0], c[1]); }); return; }
     edit('회전', function () { E.rotate(n, c[0], c[1], 90); });
   }
+  // rotate the selection by any multiple of 90° in one undo step (Pencil Pro barrel roll); keeps a move in progress going
+  function rotateBy(deg) {
+    if (!ES.sel.length) return false;
+    var n = selNodes({ unlocked: true }); if (!n.length) return false;
+    var c = center(n), se = symEd(), q = ((Math.round(deg / 90) % 4) + 4) % 4;
+    if (!q) return false;
+    if (se) { c = [snapG(c[0]), snapG(c[1])]; edit('회전', function () { for (var i = 0; i < q; i++) KV.SymEdit.rotate(se.symEdit.meta, n, c[0], c[1]); }); }
+    else edit('회전', function () { E.rotate(n, c[0], c[1], deg); });
+    var g = ES.g;
+    if (g && g.type === 'move' && g.nodes && g.nodes.length) { var it = index().byNode.get(g.nodes[0]); if (it) g.anchor = [it.ax, it.ay]; g.att = null; }
+    status('회전 ' + (deg > 0 ? '+' : '') + deg + '°');
+    return true;
+  }
+  function buzz(kind, w) { if (!KV.haptic) return; try { KV.haptic(kind, w ? KV.w2s(UI.view(), w[0], w[1]) : null); } catch (x) { /* */ } }
   function flipSel() {
     if (!needSel()) return;
     var n = selNodes({ unlocked: true }); if (!n.length) return;
@@ -26398,11 +26431,16 @@ if (!KV.worker) {
     g.e = e;
     var S = g.S, st = ES.rt.s.state(), wid = st.width || 0.25, tol = tolW(e);
     S.pts.push(w);
+    if (KV.haptic) { // a tick on the Pencil Pro each time the tip comes onto a pad or track end it would snap to
+      var sn0 = pcbSnap(w, e, st.layer), key = sn0.snap ? sn0[0].toFixed(3) + ',' + sn0[1].toFixed(3) : '';
+      if (key && key !== S.snapKey) buzz('align', sn0);
+      S.snapKey = key;
+    }
     // going back over the last fixed leg takes it away (KiCad folds the track back instead of refusing)
     if (st.legs > S.n0 && st.lastLeg && st.lastLeg.length > 1 && !st.lastVia) {
       var R = Math.max(wid * 1.5, tol);
       if (dPL(w, st.lastLeg) < R && Math.hypot(w[0] - S.A[0], w[1] - S.A[1]) > R * 1.5) {
-        ES.rt.s.undoLeg(); var t2 = ES.rt.s.state().tip || st.lastLeg[0];
+        ES.rt.s.undoLeg(); var t2 = ES.rt.s.state().tip || st.lastLeg[0]; buzz('align', t2);
         S.A = t2; S.pts = [t2, w]; S.tries = 0;
         status('되짚어서 마지막 구간을 지움');
         routeMove(w); return;
@@ -26417,7 +26455,8 @@ if (!KV.worker) {
         ES.rt.s.move(B);
         var res = ES.rt.s.fix(B);
         if (res.fixed) {
-          if (res.done) { routeShow(res); g.ended = true; routeFinish(); status('배선을 이어 붙임 (끝 패드·배선에 닿음)'); return; }
+          if (res.done) { routeShow(res); g.ended = true; routeFinish(); status('배선을 이어 붙임 (끝 패드·배선에 닿음)'); buzz('complete', B); return; }
+          buzz('align', B);
           var t3 = ES.rt.s.state().tip || B;
           S.A = t3; S.pts = [t3].concat(S.pts.slice(k + 1)); S.tries = 0;
         } else S.tries = S.pts.length;
@@ -26429,7 +26468,7 @@ if (!KV.worker) {
     if (!ES.rt) return;
     var s = ES.rt.s, A0 = (g.S && g.S.A) || s.state().tip, sn = pcbSnap(w, g.e || null, s.state().layer); w = sn.snap ? sn : A0 ? alignTo(A0, sn, Math.max((s.state().width || 0.25) * 2, tolW(g.e) * 1.5)) : sn; s.move(w);
     var res = s.fix(w);
-    if (res.fixed) { routeShow(res); routeFinish(); return; }
+    if (res.fixed) { routeShow(res); routeFinish(); buzz(res.done || sn.snap ? 'complete' : 'align', w); return; }
     if (s.state().legs) { var why = res.reason || ''; routeFinish(); status('끝부분은 놓을 수 없어 고정한 데까지 배선함' + (why ? ': ' + why : ''), 'err'); }
     else { var why2 = res.reason || ''; routeCancel(); status('여기로는 배선할 수 없음' + (why2 ? ': ' + why2 : ''), 'err'); }
   }
@@ -27422,7 +27461,7 @@ if (!KV.worker) {
   if (window.matchMedia && window.matchMedia('(pointer:coarse)').matches) { try { window.KiCadViewer.setManual(false); } catch (x) { /* */ } }
   window.addEventListener('resize', buildBarState);
   EDIT.state = ES; EDIT.setTool = setTool; EDIT.undo = undo; EDIT.redo = redo; EDIT.edit = edit; EDIT.setSel = setSel;
-  EDIT.rotate = rotateSel; EDIT.flip = flipSel; EDIT.mirror = mirrorSel; EDIT.del = deleteSel; EDIT.dup = duplicateSel; EDIT.props = props;
+  EDIT.rotate = rotateSel; EDIT.rotateBy = rotateBy; EDIT.flip = flipSel; EDIT.mirror = mirrorSel; EDIT.del = deleteSel; EDIT.dup = duplicateSel; EDIT.props = props;
   // a project file (.kicad_pro ...) changed by an edit: kept in S.extra and offered in the save dialog
   EDIT.setExtra = function (name, text) { S.extra = S.extra || {}; if (S.extra[name] === text) return false; S.extra[name] = text; (S.extraDirty || (S.extraDirty = {}))[name] = true; return true; };
   EDIT.extraName = function (re) { var k = Object.keys(S.extra || {}).filter(function (x) { return re.test(x); })[0]; return k || null; };
@@ -31111,12 +31150,76 @@ if (!KV.worker) {
     }
     return aClick.apply(this, arguments);
   };
-  // Apple Pencil: double tap = previous tool (the ⇄ button), squeeze (Pencil Pro) = undo
-  window.KV_pencil = function (kind) {
+  // Apple Pencil: double tap = previous tool (the ⇄ button); squeeze (Pencil Pro) = a tool palette where the Pencil is
+  window.KV_pencil = function (kind, x, y) {
     if (!EDIT || !UI || !UI.S.cur) return 'no-doc';
-    if (kind === 'tap') { EDIT.prevTool(); if (KV.TOOLS && KV.TOOLS.syncSwap) KV.TOOLS.syncSwap(); return 'tool:' + EDIT.state.tool; }
-    if (kind === 'squeeze') { EDIT.undo(); return 'undo'; }
+    if (kind === 'tap') { closePalette(); EDIT.prevTool(); if (KV.TOOLS && KV.TOOLS.syncSwap) KV.TOOLS.syncSwap(); return 'tool:' + EDIT.state.tool; }
+    if (kind === 'squeeze') { return togglePalette(x, y); }
     return 'unknown';
+  };
+  // ---- squeeze palette: the edit toolbar's own buttons (so it always matches PCB / schematic / editors), plus undo / redo ----
+  var pal = null;
+  var css = document.createElement('style');
+  css.textContent = '#pencil-pal{position:fixed;z-index:60;width:248px;background:var(--paper,#F7F7F5);border:1px solid var(--ink,#141414);box-shadow:0 8px 28px rgba(0,0,0,.18);padding:8px;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;font-family:var(--font-sans,system-ui)}' +
+    '#pencil-pal .pt{grid-column:1/4;font-family:var(--font-mono,monospace);font-size:10px;letter-spacing:.12em;color:var(--ink-2,#666);padding:0 2px 4px;border-bottom:1px solid var(--hair,#ddd);margin-bottom:2px}' +
+    '#pencil-pal button{min-height:44px;border:1px solid var(--hair,#ddd);background:var(--paper,#F7F7F5);font-size:12.5px;padding:2px 4px;line-height:1.2}' +
+    '#pencil-pal button.on{background:var(--ink,#141414);color:var(--paper,#F7F7F5);border-color:var(--ink,#141414)}';
+  document.head.appendChild(css);
+  function closePalette() { if (pal) { pal.remove(); pal = null; } }
+  function togglePalette(x, y) {
+    if (pal) { closePalette(); return 'palette:closed'; }
+    var bar = document.getElementById('edbar');
+    var seen = { undo: 1, redo: 1 }, src = bar ? Array.prototype.filter.call(bar.querySelectorAll('button[data-k]'), function (b) {
+      var k = b.getAttribute('data-k'); if (seen[k] || b.closest('.hidden') || getComputedStyle(b).display === 'none') return false; seen[k] = 1; return true;
+    }) : [];
+    if (!src.length) return 'palette:none';
+    pal = document.createElement('div'); pal.id = 'pencil-pal';
+    var t = document.createElement('div'); t.className = 'pt'; t.textContent = '도구 · TOOLS'; pal.appendChild(t);
+    function add(label, title, on, fn) {
+      var x2 = document.createElement('button'); x2.type = 'button'; x2.textContent = label; x2.title = title || '';
+      if (on) x2.className = 'on';
+      x2.onclick = function () { closePalette(); fn(); if (KV.TOOLS && KV.TOOLS.syncSwap) KV.TOOLS.syncSwap(); UI.render(); };
+      pal.appendChild(x2);
+    }
+    add('↶ 되돌리기', 'Undo', false, function () { EDIT.undo(); });
+    add('↷ 다시 하기', 'Redo', false, function () { EDIT.redo(); });
+    if (EDIT.state.sel.length) add('⟲ 회전', 'Rotate 90°', false, function () { EDIT.rotate(); });
+    src.slice(0, 15).forEach(function (b) {
+      var k = b.getAttribute('data-k');
+      add((b.textContent || '').trim() || b.title || k, b.title, k === EDIT.state.tool, function () { b.click(); });
+    });
+    document.body.appendChild(pal);
+    var W = window.innerWidth, H = window.innerHeight, w = pal.offsetWidth || 248, h = pal.offsetHeight || 200;
+    var px = x == null ? W / 2 : x, py = y == null ? H / 2 : y;
+    pal.style.left = Math.max(8, Math.min(W - w - 8, px - w / 2)) + 'px';
+    pal.style.top = Math.max(8, Math.min(H - h - 8, py - h - 24 > 8 ? py - h - 24 : py + 24)) + 'px';
+    return 'palette:' + (pal.children.length - 1);
+  }
+  document.addEventListener('pointerdown', function (e) { if (pal && !pal.contains(e.target)) closePalette(); }, true);
+  // ---- barrel roll (Pencil Pro): turning the Pencil turns what is selected, 90° per quarter turn ----
+  var rollAcc = 0;
+  window.KV_pencilRoll = function (deg, begin) {
+    if (begin) { rollAcc = 0; return 'reset'; }
+    if (!EDIT || !UI || !UI.S.cur || !EDIT.state.sel.length || !EDIT.rotateBy) { rollAcc = 0; return 'idle'; }
+    rollAcc += +deg || 0;
+    var done = 0;
+    while (Math.abs(rollAcc) >= 75) {          // a little under a quarter turn, so a deliberate twist always lands
+      var s = rollAcc > 0 ? 1 : -1;
+      if (!EDIT.rotateBy(-90 * s)) { rollAcc = 0; break; }
+      rollAcc -= 90 * s; done += s;
+      KV.haptic('align', null);
+    }
+    return done ? 'rotated:' + done * 90 : 'acc:' + Math.round(rollAcc);
+  };
+  // ---- haptics: the editor calls KV.haptic(kind, [x, y] in canvas pixels); the app plays it on the Pencil Pro ----
+  var lastBuzz = 0, cv = document.getElementById('cv');
+  KV.haptic = function (kind, pt) {
+    var r = cv ? cv.getBoundingClientRect() : { left: 0, top: 0 }, now = Date.now();
+    if (kind !== 'complete' && now - lastBuzz < 60) return false;
+    lastBuzz = now;
+    var m = { type: 'haptic', kind: kind === 'complete' ? 'complete' : 'align' };
+    if (pt) { m.x = Math.round(r.left + pt[0]); m.y = Math.round(r.top + pt[1]); }  // no point: the app uses where the Pencil last was
+    return post(m);
   };
   // a file opened with this app from Files / another app (native passes name + base64)
   window.KV_openNative = function (list) {
@@ -31129,12 +31232,12 @@ if (!KV.worker) {
     return files.length;
   };
   // the ⇄ button stays (it also works with a finger); its hint names the Pencil now
-  var sb = document.getElementById('swapbtn'); if (sb) sb.title = '이전 도구로 바꾸기 · 애플펜슬 두 번 탭 · ` 키';
+  var sb = document.getElementById('swapbtn'); if (sb) sb.title = '이전 도구로 바꾸기 · 애플펜슬 두 번 탭 · ` 키 (펜슬 프로: 쥐면 도구 팔레트, 돌리면 선택한 것 회전)';
   post({ type: 'ready', build: window.KV_BUILD || '' });
 })();
 }
 })();
-if (typeof window !== 'undefined' && typeof document !== 'undefined') { window.KV_BUILD = '088f6971029e'; if ('serviceWorker' in navigator && location.protocol !== 'file:') { window.addEventListener('load', function () { var had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function (e) { console.warn('offline cache off', e); }); navigator.serviceWorker.addEventListener('controllerchange', function () { if (!had) return; var n = document.createElement('div'); n.id = 'kvupd'; n.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99999;background:#fff;border:1px solid #999;border-radius:8px;padding:8px 12px;font:14px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.15)'; n.textContent = '새 버전 · New version — '; var b = document.createElement('button'); b.textContent = '다시 불러오기 · Reload'; b.style.cssText = 'min-height:36px;margin-left:6px'; b.onclick = function () { location.reload(); }; n.appendChild(b); document.body.appendChild(n); }); }); } }
+if (typeof window !== 'undefined' && typeof document !== 'undefined') { window.KV_BUILD = '6e46091baa6e'; if ('serviceWorker' in navigator && location.protocol !== 'file:') { window.addEventListener('load', function () { var had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function (e) { console.warn('offline cache off', e); }); navigator.serviceWorker.addEventListener('controllerchange', function () { if (!had) return; var n = document.createElement('div'); n.id = 'kvupd'; n.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99999;background:#fff;border:1px solid #999;border-radius:8px;padding:8px 12px;font:14px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.15)'; n.textContent = '새 버전 · New version — '; var b = document.createElement('button'); b.textContent = '다시 불러오기 · Reload'; b.style.cssText = 'min-height:36px;margin-left:6px'; b.onclick = function () { location.reload(); }; n.appendChild(b); document.body.appendChild(n); }); }); } }
 
 </script>
 </body>

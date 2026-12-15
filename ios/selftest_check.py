@@ -8,6 +8,8 @@ checks = [
     ("library index served", isinstance(r.get("libindex"), int) and r["libindex"] > 1000),
     ("file opened through the app", r.get("doc") == "pcb"),
     ("Pencil double tap -> previous tool (route)", r.get("pencilTap") == "tool:route"),
+    ("Pencil Pro squeeze -> tool palette", str(r.get("palette", "")).startswith("palette:") and r.get("paletteShown") is True),
+    ("Pencil Pro barrel roll -> selected part turns 90", r.get("roll") == "rotated:90"),
     ("saving goes to the native share sheet", "saved.kicad_pcb" in (r.get("saved") or [])),
 ]
 bad = 0

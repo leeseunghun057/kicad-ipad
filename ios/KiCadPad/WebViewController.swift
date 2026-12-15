@@ -45,6 +45,19 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         let pencil = UIPencilInteraction()
         pencil.delegate = self
         root.addInteraction(pencil)
+        let roll = PencilRollWatcher(target: nil, action: nil)
+        roll.owner = self
+        roll.cancelsTouchesInView = false
+        roll.delaysTouchesBegan = false
+        roll.delaysTouchesEnded = false
+        roll.delegate = roll
+        wv.addGestureRecognizer(roll)
+        if #available(iOS 17.5, *) {
+            let hover = UIHoverGestureRecognizer(target: self, action: #selector(pencilHover(_:)))
+            hover.cancelsTouchesInView = false
+            hover.delegate = roll
+            wv.addGestureRecognizer(hover)
+        }
         view = root
     }
 
@@ -73,18 +86,59 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     @available(iOS 17.5, *)
     func pencilInteraction(_ interaction: UIPencilInteraction, didReceiveTap tap: UIPencilInteraction.Tap) {
         if UIPencilInteraction.preferredTapAction == .ignore { return }
-        pencil("tap")
+        pencil("tap", at: tap.hoverPose.map { webPoint($0.location, from: interaction.view) })
     }
 
+    /// Pencil Pro squeeze: a tool palette where the Pencil hovers (Apple's guidance for squeeze), unless the user turned squeeze off
+    /// or gave it to a system shortcut in Settings.
     @available(iOS 17.5, *)
     func pencilInteraction(_ interaction: UIPencilInteraction, didReceiveSqueeze squeeze: UIPencilInteraction.Squeeze) {
         guard squeeze.phase == .ended else { return }
-        if UIPencilInteraction.preferredSqueezeAction == .ignore { return }
-        pencil("squeeze")
+        switch UIPencilInteraction.preferredSqueezeAction {
+        case .ignore, .runSystemShortcut: return
+        default: break
+        }
+        pencil("squeeze", at: squeeze.hoverPose.map { webPoint($0.location, from: interaction.view) } ?? lastPencilPoint)
     }
 
-    private func pencil(_ kind: String, done: ((String) -> Void)? = nil) {
-        webView.evaluateJavaScript("window.KV_pencil ? window.KV_pencil('\(kind)') : 'not-ready'") { r, _ in done?((r as? String) ?? "error") }
+    private func webPoint(_ p: CGPoint, from v: UIView?) -> CGPoint { v.map { $0.convert(p, to: webView) } ?? p }
+
+    private func pencil(_ kind: String, at p: CGPoint? = nil, done: ((String) -> Void)? = nil) {
+        let xy = p.map { ", \(Int($0.x)), \(Int($0.y))" } ?? ""
+        webView.evaluateJavaScript("window.KV_pencil ? window.KV_pencil('\(kind)'\(xy)) : 'not-ready'") { r, _ in done?((r as? String) ?? "error") }
+    }
+
+    // MARK: Pencil Pro barrel roll and hover (read alongside the page's own touch handling, never instead of it)
+
+    var lastPencilPoint: CGPoint?
+    private var lastRoll: CGFloat?
+    private var rollSent: CGFloat = 0
+
+    func pencilRoll(_ angle: CGFloat, at p: CGPoint, begin: Bool) {
+        lastPencilPoint = p
+        if begin { lastRoll = angle; rollSent = 0; webView.evaluateJavaScript("window.KV_pencilRoll && window.KV_pencilRoll(0, true)", completionHandler: nil); return }
+        guard let prev = lastRoll else { lastRoll = angle; return }
+        var d = angle - prev
+        while d > .pi { d -= 2 * .pi }
+        while d < -.pi { d += 2 * .pi }
+        lastRoll = angle
+        rollSent += d
+        if abs(rollSent) >= 0.035 {  // about 2 degrees
+            let deg = Double(rollSent) * 180 / .pi
+            rollSent = 0
+            webView.evaluateJavaScript("window.KV_pencilRoll && window.KV_pencilRoll(\(String(format: "%.2f", deg)), false)", completionHandler: nil)
+        }
+    }
+
+    // MARK: haptics on the Pencil Pro (snaps, corners, a finished track)
+
+    private var feedback: AnyObject?
+    private func haptic(_ kind: String, x: Double, y: Double) {
+        guard #available(iOS 17.5, *) else { return }
+        let g: UICanvasFeedbackGenerator
+        if let f = feedback as? UICanvasFeedbackGenerator { g = f } else { g = UICanvasFeedbackGenerator(view: webView); feedback = g }
+        let p = CGPoint(x: x, y: y)
+        if kind == "complete" { g.pathCompleted(at: p) } else { g.alignmentOccurred(at: p) }
     }
 
     // MARK: files opened with the app
@@ -111,6 +165,9 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             let p = pendingOpen; pendingOpen = []
             if !p.isEmpty { open(urls: p) }
             if selfTest { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.runSelfTest(reason: "ready") } }
+        case "haptic":
+            let fallback = lastPencilPoint ?? CGPoint(x: webView.bounds.midX, y: webView.bounds.midY)
+            haptic(body["kind"] as? String ?? "align", x: (body["x"] as? NSNumber)?.doubleValue ?? Double(fallback.x), y: (body["y"] as? NSNumber)?.doubleValue ?? Double(fallback.y))
         case "save":
             save(files: body["files"] as? [[String: Any]] ?? [])
         default: break
@@ -188,13 +245,21 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         out.app = !!KV; out.native = !!(KV && KV.native);
         out.idb = await new Promise(r => { try { const q = indexedDB.open('kv-selftest', 1); q.onsuccess = () => { q.result.close(); r(true); }; q.onerror = () => r(String(q.error)); } catch (e) { r(String(e)); } });
         out.libindex = await fetch('libindex.json').then(x => x.ok ? x.text().then(t => t.length) : 'status ' + x.status).catch(e => String(e));
-        const pcb = '(kicad_pcb (version 20240108) (generator "selftest") (general (thickness 1.6)) (layers (0 "F.Cu" signal) (31 "B.Cu" signal) (44 "Edge.Cuts" user)) (net 0 "") (net 1 "N1") (gr_rect (start 0 0) (end 20 20) (stroke (width 0.1) (type default)) (fill none) (layer "Edge.Cuts")))';
+        const pcb = '(kicad_pcb (version 20240108) (generator "selftest") (general (thickness 1.6)) (layers (0 "F.Cu" signal) (31 "B.Cu" signal) (44 "Edge.Cuts" user)) (net 0 "") (net 1 "N1") (gr_rect (start 0 0) (end 20 20) (stroke (width 0.1) (type default)) (fill none) (layer "Edge.Cuts")) (footprint "t:R" (layer "F.Cu") (at 10 10) (pad "1" smd rect (at -1 0) (size 1 1) (layers "F.Cu") (net 0 "")) (pad "2" smd rect (at 1 0) (size 1 1) (layers "F.Cu") (net 0 ""))))';
         out.opened = window.KV_openNative ? window.KV_openNative([{ name: 'selftest.kicad_pcb', data: btoa(pcb) }]) : 'no hook';
         for (let i = 0; i < 50 && !(KV && KV.UI.S.cur); i++) await new Promise(r => setTimeout(r, 100));
         out.doc = KV && KV.UI.S.cur ? (KV.UI.S.cur.type || 'open') : null;
         if (KV && KV.EDIT) { KV.EDIT.setTool('route'); KV.EDIT.setTool('select'); }
         out.toolBefore = KV && KV.EDIT ? KV.EDIT.state.tool : null;
         out.shared = await navigator.share({ files: [new File(['(kicad_pcb)'], 'saved.kicad_pcb')] }).then(() => 'ok', e => String(e));
+        out.palette = window.KV_pencil ? window.KV_pencil('squeeze', 300, 300) : null;
+        out.paletteShown = !!document.getElementById('pencil-pal');
+        if (out.paletteShown) window.KV_pencil('squeeze');
+        if (KV && KV.EDIT && KV.UI.S.cur && KV.UI.S.cur.items.fps && KV.UI.S.cur.items.fps[0]) {
+          KV.EDIT.setTool('select'); KV.EDIT.setSel([KV.UI.S.cur.items.fps[0].node]);
+          window.KV_pencilRoll(0, true); out.roll = window.KV_pencilRoll(95, false); KV.EDIT.undo(); KV.EDIT.setSel([]);
+        }
+        if (KV && KV.EDIT) { KV.EDIT.setTool('route'); KV.EDIT.setTool('select'); }
         out.errors = (window.KV_errors || []).length;
         return JSON.stringify(out);
         """
@@ -235,6 +300,33 @@ extension WebViewController {
             }
         }
     }
+}
+
+extension WebViewController {
+    @available(iOS 17.5, *)
+    @objc fileprivate func pencilHover(_ g: UIHoverGestureRecognizer) {
+        guard let wv = g.view else { return }
+        let p = g.location(in: wv)
+        switch g.state {
+        case .began: pencilRoll(g.rollAngle, at: p, begin: true)
+        case .changed: pencilRoll(g.rollAngle, at: p, begin: false)
+        default: break
+        }
+    }
+}
+
+/// Watches Pencil touches for the barrel roll angle (Pencil Pro, iOS 17.5+). It never recognizes, so the page gets every touch as before.
+private final class PencilRollWatcher: UIGestureRecognizer, UIGestureRecognizerDelegate {
+    weak var owner: WebViewController?
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) { feed(touches, begin: true) }
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) { feed(touches, begin: false) }
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { state = .failed }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { state = .failed }
+    private func feed(_ touches: Set<UITouch>, begin: Bool) {
+        guard let t = touches.first(where: { $0.type == .pencil }), let v = view else { return }
+        if #available(iOS 17.5, *) { owner?.pencilRoll(t.rollAngle, at: t.location(in: v), begin: begin) }
+    }
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 }
 
 /// WKUserContentController keeps its handlers alive; this breaks the cycle with the view controller.

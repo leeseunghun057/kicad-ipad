@@ -718,6 +718,9 @@ html.kvstart aside .rcard>b{font-family:var(--font-sans);font-size:13px;font-wei
 html.kvstart aside .rcard .rstar{font-size:14px}
 html.kvstart aside .rlbl{margin:14px 0 4px}
 html.kvstart aside .rempty{padding:8px 0;font-size:11px}
+html.kvstart aside #recentsec>.rlist{display:flex!important}
+html.kvstart aside #recentsec>h2{cursor:default;pointer-events:none}
+html.kvstart aside #recentsec>h2::before{content:none}
 html.kvstart #drop #restore{align-items:center;text-align:center;max-width:min(340px,50%);margin-top:6px}
 html.kvstart #drop #restore .m{font-size:10.5px;color:var(--ink-2)}
 body.dark-ui #view.dark{background-color:#1C1C20;background-image:linear-gradient(rgba(236,236,234,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(236,236,234,.08) 1px,transparent 1px);background-size:100% 25%,12.5% 100%;background-position:0 -1px,-1px 0}
@@ -33733,7 +33736,7 @@ if (!KV.worker) {
 })();
 }
 })();
-if (typeof window !== 'undefined' && typeof document !== 'undefined') { window.KV_BUILD = '79e6a707cfaf'; if ('serviceWorker' in navigator && location.protocol !== 'file:') { window.addEventListener('load', function () { var had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function (e) { console.warn('offline cache off', e); }); navigator.serviceWorker.addEventListener('controllerchange', function () { if (!had) return; var n = document.createElement('div'); n.id = 'kvupd'; n.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99999;background:#fff;border:1px solid #999;border-radius:8px;padding:8px 12px;font:14px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.15)'; n.textContent = '새 버전 · New version — '; var b = document.createElement('button'); b.textContent = '다시 불러오기 · Reload'; b.style.cssText = 'min-height:36px;margin-left:6px'; b.onclick = function () { location.reload(); }; n.appendChild(b); document.body.appendChild(n); }); }); } }
+if (typeof window !== 'undefined' && typeof document !== 'undefined') { window.KV_BUILD = '57f5b0a7107b'; if ('serviceWorker' in navigator && location.protocol !== 'file:') { window.addEventListener('load', function () { var had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function (e) { console.warn('offline cache off', e); }); navigator.serviceWorker.addEventListener('controllerchange', function () { if (!had) return; var n = document.createElement('div'); n.id = 'kvupd'; n.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99999;background:#fff;border:1px solid #999;border-radius:8px;padding:8px 12px;font:14px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.15)'; n.textContent = '새 버전 · New version — '; var b = document.createElement('button'); b.textContent = '다시 불러오기 · Reload'; b.style.cssText = 'min-height:36px;margin-left:6px'; b.onclick = function () { location.reload(); }; n.appendChild(b); document.body.appendChild(n); }); }); } }
 
 </script>
 </body>

@@ -9,6 +9,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private var pendingOpen: [URL] = []
     private let selfTest = ProcessInfo.processInfo.arguments.contains("-selftest")
     private var savedInTest: [String] = []
+    private let penTest = ProcessInfo.processInfo.arguments.contains("-pentest")
     private static let paper = UIColor(red: 0xF7 / 255, green: 0xF7 / 255, blue: 0xF5 / 255, alpha: 1)
 
     override func loadView() {
@@ -49,6 +50,12 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        if penTest {
+            // CI: the pen input test page (synthetic Pencil strokes on a small made-up board), result -> Documents/pentest.json
+            webView.load(URLRequest(url: URL(string: "\(SchemeHandler.scheme)://app/pentest.html#auto,demo")!))
+            pollPenTest(left: 120)
+            return
+        }
         webView.load(URLRequest(url: URL(string: "\(SchemeHandler.scheme)://app/index.html")!))
         if selfTest { DispatchQueue.main.asyncAfter(deadline: .now() + 25) { [weak self] in self?.runSelfTest(reason: "timeout") } }
     }
@@ -209,6 +216,22 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
                     }
                     NSLog("KVSELFTEST %@", String(data: (try? JSONSerialization.data(withJSONObject: report)) ?? Data(), encoding: .utf8) ?? "")
                 }
+            }
+        }
+    }
+}
+
+extension WebViewController {
+    fileprivate func pollPenTest(left: Int) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+            guard let self = self else { return }
+            self.webView.evaluateJavaScript("window.KV_pentestDone ? JSON.stringify(window.KV_pentestDone) : ''") { v, _ in
+                let s = (v as? String) ?? ""
+                if s.isEmpty && left > 0 { self.pollPenTest(left: left - 1); return }
+                let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+                let out = s.isEmpty ? "{\"fails\":1,\"passes\":0,\"text\":\"timeout\"}" : s
+                try? out.data(using: .utf8)?.write(to: docs.appendingPathComponent("pentest.json"))
+                NSLog("KVPENTEST %@", out)
             }
         }
     }

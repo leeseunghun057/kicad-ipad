@@ -282,7 +282,12 @@ final class WebViewController: UIViewController, UIScrollViewDelegate, WKNavigat
             case .success(let v): if let s = v as? String, let d = s.data(using: .utf8), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] { report = o }
             case .failure(let e): report["jsError"] = String(describing: e)
             }
-            report["pageZoomMax"] = Double(self.webView.scrollView.maximumZoomScale)
+            // WebKit may raise maximumZoomScale again when it reads the viewport; what matters is that
+            // the page cannot zoom: pinch off, zoom stays at 1 (scrollViewDidZoom snaps it back)
+            let sv = self.webView.scrollView
+            report["pageZoomMax"] = Double(sv.maximumZoomScale)
+            report["pageZoom"] = Double(sv.zoomScale)
+            report["pinchOff"] = !(sv.pinchGestureRecognizer?.isEnabled ?? false)
             // the native Pencil path: the same call a double tap makes
             self.pencil("tap") { tapResult in
                 report["pencilTap"] = tapResult

@@ -9,7 +9,7 @@ checks = [
     ("file opened through the app", r.get("doc") == "pcb"),
     ("Pencil double tap -> chooser (layer, via, width, previous tool)", r.get("pencilTap") == "chooser:4"),
     ("chooser: front/back layer switch", r.get("chooseFlip") == "layer:B.Cu"),
-    ("page zoom off (pinch is the drawing's)", "user-scalable=no" in str(r.get("viewport", "")) and float(r.get("pageZoomMax", 9)) <= 1.0),
+    ("page zoom off (pinch is the drawing's)", "user-scalable=no" in str(r.get("viewport", "")) and r.get("pinchOff") is True and float(r.get("pageZoom", 9)) <= 1.01),
     ("slim layout on by default", r.get("slim") is True),
     ("Pencil Pro squeeze -> tool palette", str(r.get("palette", "")).startswith("palette:") and r.get("paletteShown") is True),
     ("Pencil Pro barrel roll -> selected part turns 90", r.get("roll") == "rotated:90"),

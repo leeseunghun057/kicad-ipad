@@ -610,7 +610,7 @@ body.focus:not(.hasdoc) #fbar .fsave,body.focus:not(.hasdoc) #fbar .fmore{displa
 body.pcbdoc .dispbox .schnav{display:none}
 #side-panel .dlbl{margin-top:4px}
 /* 23: minimap */
-#minimap{position:absolute;z-index:5;top:calc(8px + env(safe-area-inset-top));right:calc(56px + env(safe-area-inset-right));border:1px solid var(--ink);background:var(--paper);touch-action:none;box-shadow:0 4px 18px rgba(20,20,20,.12)}
+#minimap{position:absolute;z-index:5;left:calc(10px + env(safe-area-inset-left));bottom:calc(var(--edh,86px) + 10px);border:1px solid var(--hair);background:var(--paper);touch-action:none}
 #view.dark #minimap{background:#1C1C20}
 #minimap.hidden{display:none}
 /* 15 / 17: tool names with a line of explanation; rarely used tools behind 더보기 */
@@ -654,21 +654,31 @@ body.dark-ui input,body.dark-ui select,body.dark-ui textarea{color:var(--ink)}
 body.dark-ui #view.dark{background:#1C1C20}
 
 /* ---- round 7: the old drawer, deeper ---- */
-aside h2{font-size:10.5px}
-aside button{font-size:12.5px}
-aside .stat{font-size:11.5px}
-/* 2: documents list on top */
-#docsec .files{margin-top:2px;font-family:var(--font-sans);font-size:13.5px;letter-spacing:0;color:var(--ink);display:flex;flex-direction:column;gap:0}
-#docsec .files div{min-height:40px;align-items:center;padding:0 2px;border-bottom:1px solid var(--hair)}
-#docsec .files div:first-child{border-top:1px solid var(--hair)}
-#docsec .files div span:last-child{font-family:var(--font-mono);font-size:11px;color:var(--ink-2)}
-#docsec .files div.cur{color:var(--mark)}
-#docsec .files div.cur span:first-child{font-weight:600}
-#docsec .dempty{display:none;font-size:12.5px;color:var(--ink-2);padding:6px 0}
+/* round 8: the drawer is back in the d27bcbfff26e style (mono 11.5px buttons, 5px grids, 9.5px heads, spec-font lists);
+   the newer parts (documents, project, recent, tools, file, export) are drawn the same way */
+#docsec .dempty{display:none;font-family:var(--font-spec);font-size:10.5px;color:var(--ink-2);padding:2px 0}
 #docsec.nodocs .dempty{display:block}
-/* 3 / 9: file and export at the bottom, same buttons as the rest of the drawer */
-.fgrid button,.fexp button{font-family:var(--font-mono);font-size:12px}
-#expsec .fexp{grid-template-columns:repeat(2,1fr)}
+#projsec .projinfo{margin:0;border-top:0;padding-top:0}
+#projsec .projinfo .pi{font-family:var(--font-mono);font-size:10.5px;padding:1.5px 0;line-height:1.42}
+#projsec .projinfo .pi b{font-weight:500}
+#projsec .projinfo .pi:first-child b{font-family:var(--font-sans);font-size:12px;font-weight:600}
+.fgrid{grid-template-columns:repeat(4,1fr);gap:5px}
+.fexp{gap:5px}
+.fgrid button,.fexp button{min-height:0;font-family:var(--font-mono);font-size:11.5px;font-weight:400}
+.fgrid #open{border-color:var(--hair)}
+#toolsec button[data-d]{display:block;text-align:center;padding:4.5px 0;min-height:0;font-family:var(--font-mono);font-size:11.5px;font-weight:400}
+#toolsec button[data-d]::after{content:none}
+#toolsec .qmore{min-height:0;font-family:var(--font-mono);font-size:11.5px;border-style:solid}
+.rlist{gap:0}
+.rlbl{margin:6px 0 2px;font-size:9.5px}
+.rempty{font-family:var(--font-spec);font-size:10.5px;padding:2px 0}
+aside .rcard{display:grid;grid-template-columns:16px minmax(0,1fr) auto 16px;grid-template-rows:auto;gap:0 6px;align-items:center;min-height:0;padding:1.5px 0;border:0;font-family:var(--font-spec);font-size:10.5px;letter-spacing:.02em;color:var(--ink-2)}
+aside .rcard:active{transform:none;color:var(--ink)}
+aside .rcard>b{grid-column:2;grid-row:1;font-weight:400;font-size:10.5px;color:var(--ink)}
+aside .rcard>small{grid-column:3;grid-row:1;font-family:var(--font-spec);font-size:10.5px}
+aside .rcard .rstar,aside .rcard .rdel{grid-row:1;border:0;padding:0;min-height:0;font-size:11px;line-height:1}
+aside .rcard .rstar{grid-column:1}
+aside .rcard .rdel{grid-column:4;font-size:10px}
 /* 25: theme switch in the drawer head */
 aside .head{position:relative}
 aside .head .htheme{position:absolute;right:12px;top:50%;transform:translateY(-50%);width:38px;min-width:38px;height:34px;min-height:34px;padding:0;font-size:15px;border:1px solid var(--hair)}
@@ -698,8 +708,19 @@ html.kvstart body.focus #status{display:flex!important;left:24px;top:24px;transf
 html.kvstart body.focus.show-help #manual-wrap{display:flex;right:24px;bottom:22px}
 html.kvstart body.show-help #qhelp{display:none}
 html.kvstart body.focus #qhelp{right:24px;bottom:22px}
-html.kvstart body.focus aside .scroll{justify-content:space-between}
 html.kvstart #side-wrap{display:none!important}
+/* round 8: before a file is open the drawer is only project management (favourites and recent projects) */
+html.kvstart aside .scroll>.sec:not(#recentsec){display:none!important}
+html.kvstart aside .scroll{justify-content:flex-start}
+html.kvstart #recentsec h2{font-size:9.5px}
+html.kvstart aside .rcard{min-height:38px;border-bottom:1px solid var(--hair);font-size:11px}
+html.kvstart aside .rcard>b{font-family:var(--font-sans);font-size:13px;font-weight:500}
+html.kvstart aside .rcard .rstar{font-size:14px}
+html.kvstart aside .rlbl{margin:14px 0 4px}
+html.kvstart aside .rempty{padding:8px 0;font-size:11px}
+html.kvstart aside #recentsec>.rlist{display:flex!important}
+html.kvstart aside #recentsec>h2{cursor:default;pointer-events:none}
+html.kvstart aside #recentsec>h2::before{content:none}
 html.kvstart #drop #restore{align-items:center;text-align:center;max-width:min(340px,50%);margin-top:6px}
 html.kvstart #drop #restore .m{font-size:10.5px;color:var(--ink-2)}
 body.dark-ui #view.dark{background-color:#1C1C20;background-image:linear-gradient(rgba(236,236,234,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(236,236,234,.08) 1px,transparent 1px);background-size:100% 25%,12.5% 100%;background-position:0 -1px,-1px 0}
@@ -9640,21 +9661,24 @@ KV.unzip = async function (buf, wanted) {
           sx.fillStyle = sx.strokeStyle = L.color;
         }
         function start() {
-          R = st.R; st.k = 0;
+          R = st.R; st.k = 0; st.ph = 0;
           if (st.direct) prep(); else { begin(); sx.fillStyle = sx.strokeStyle = L.color; }
-          zonesOf(st.g, st.aS);
         }
+        // a layer is drawn in phases (zones, tiles, holes, texts + copy) so that one frame never pays for all the
+        // heavy single calls of a big copper layer at once
         function cont(other) {
           if (other && !st.direct) { st.again = true; start(); }   // the scratch canvas was used by something else
           else prep();
           var dl = st.again ? Infinity : (KV._stepDeadline || Infinity), n = 0, t;
+          function out() { if (st.direct) sx = scx; return true; }
+          if (st.ph === 0) { zonesOf(st.g, st.aS); st.ph = 1; if (st.k < st.tl.length && KV.now() > dl) return out(); }
           while (st.k < st.tl.length) {
             t = st.tl[st.k++];
             t.strokes.forEach(function (p) { sx.lineWidth = Math.max(p.w, minW); sx.stroke(p.path); });
             if (t.fill) sx.fill(t.fill);
-            if (++n % 4 === 0 && st.k < st.tl.length && KV.now() > dl) { if (st.direct) sx = scx; return true; }
+            if (++n % 4 === 0 && st.k < st.tl.length && KV.now() > dl) return out();
           }
-          if (L.cu) punch();
+          if (st.ph === 1) { if (L.cu) punch(); st.ph = 2; if (KV.now() > dl) return out(); }
           if (o.text !== false) drawTexts(sx, view, st.g, L.color, W, H, o);
           if (st.direct) sx = scx; else flush(st.la * (L.cu ? st.aS : 1));
           st = null;
@@ -25708,7 +25732,9 @@ if (!KV.worker) {
 
   // ---------- rendering ----------
   function changed() { S.ver++; render(); }      // state that invalidates the cached drawing
-  function render() { if (!S.raf) S.raf = requestAnimationFrame(draw); }
+  function render() { S.wantShow = true; if (!S.raf) S.raf = requestAnimationFrame(draw); }
+  function renderInner() { if (!S.raf) S.raf = requestAnimationFrame(drawInner); }
+  function drawInner() { draw(true); }
   function moved() {                             // pan / zoom
     S.lastMove = now();
     clearTimeout(S.sharpTimer);
@@ -25749,7 +25775,7 @@ if (!KV.worker) {
   // steps run a few per frame into a second canvas while the screen keeps showing the last drawing (moved/scaled to the new
   // view), and the two canvases swap when it is done: no frame waits for the whole board. SPREAD_MS is the drawing time a
   // frame may spend. A drawing after an edit still happens at once (so a new track never blinks).
-  var SPREAD_MS = 6, job = null;
+  var SPREAD_MS = 6, SPREAD_MIN = 45, job = null;
   function backCanvas() {
     var K = S.back;
     if (!K) K = S.back = { c: KV.makeCanvas(cv.width, cv.height) };
@@ -25764,9 +25790,9 @@ if (!KV.worker) {
   // what the screen copies for the board: the drawing itself, or (while a track is drawn) the drawing with the dim veil and
   // the routed net already on it, so a pen frame is one copy instead of two full-screen copies
   function baseImg(B, ok) { var o = ok && KV.baseHook ? KV.baseHook(B) : null; if (!ok && KV.baseHook) KV.baseHook(null); return o || B.c; }
-  function draw() {
+  function draw(inner) {
     S.raf = 0;
-    var d = S.cur;
+    var d = S.cur, innerOnly = inner === true && !S.wantShow; S.wantShow = false;
     if (!d || !S.cw || !S.ch) {
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
       $('mlabel').style.display = 'none';
@@ -25782,7 +25808,7 @@ if (!KV.worker) {
       var k = v.scale / B.scale; baseImg(B, false);
       blit(B.c, (v.ox - B.ox * k) * S.dpr, (v.oy - B.oy * k) * S.dpr, cv.width * k, cv.height * k);
       S.stats.nFast++;
-    } else if (d.type === 'pcb' && d.renderSteps && !S.noSpread && B.doc === d && B.key && B.flip === v.flip && B.cost > SPREAD_MS) {
+    } else if (d.type === 'pcb' && d.renderSteps && !S.noSpread && B.doc === d && B.key && B.flip === v.flip && B.cost > SPREAD_MIN) {
       if (!job || job.key !== key || job.doc !== d) {
         var K = backCanvas(), vv = {}; for (var q in v) vv[q] = v[q];
         job = { key: key, doc: d, sig: sig, v: vv, c: K.c, steps: d.renderSteps(K.c.getContext('2d'), vv, pcbOpts()), i: 0, cost: 0 };
@@ -25795,7 +25821,12 @@ if (!KV.worker) {
         var oldC = B.c; B.c = job.c; S.back.c = oldC;
         B.cost = job.cost; B.key = key; B.sig = sig; B.doc = d; B.scale = job.v.scale; B.ox = job.v.ox; B.oy = job.v.oy; B.flip = job.v.flip;
         job = null; blit(baseImg(B, true), 0, 0, cv.width, cv.height); full = true; S.stats.nFull++;
-      } else { baseImg(B, false); showOld(B, v); S.stats.nSpread = (S.stats.nSpread || 0) + 1; render(); }
+      } else {
+        S.stats.nSpread = (S.stats.nSpread || 0) + 1; renderInner();
+        // a frame that only carries the drawing on: the screen already shows the old drawing and the overlays
+        if (innerOnly) return;
+        baseImg(B, false); showOld(B, v);
+      }
     } else {
       job = null;
       var bx = B.c.getContext('2d'), tr = now();
@@ -27765,6 +27796,33 @@ if (!KV.worker) {
   function lpDelay(e) { var t = e && e.pointerType; return t === 'pen' ? 420 : t === 'touch' ? 500 : 520; }
   function cancelPress() { if (ES.press) { clearTimeout(ES.press.t); ES.press = null; } }
 
+  // a leg from a to b in 45° (or 90°) steps; of the two ways to bend, the one whose first leg leaves a closest to dir
+  function bend45(a, b, dir, posture) {
+    var dx = b[0] - a[0], dy = b[1] - a[1], ax = Math.abs(dx), ay = Math.abs(dy), sx = dx < 0 ? -1 : 1, sy = dy < 0 ? -1 : 1, c1, c2;
+    if (ax < 1e-6 || ay < 1e-6 || (posture !== '90' && Math.abs(ax - ay) < 1e-6)) return [a, b];
+    if (posture === '90') { c1 = [b[0], a[1]]; c2 = [a[0], b[1]]; }
+    else if (ax > ay) { c1 = [r6(a[0] + sx * (ax - ay)), a[1]]; c2 = [r6(a[0] + sx * ay), b[1]]; }
+    else { c1 = [a[0], r6(a[1] + sy * (ay - ax))]; c2 = [b[0], r6(a[1] + sy * ax)]; }
+    function score(c) { var vx = c[0] - a[0], vy = c[1] - a[1], L = Math.hypot(vx, vy) || 1; return dir ? (vx * dir[0] + vy * dir[1]) / L : 0; }
+    return [a, score(c2) > score(c1) + 1e-9 ? c2 : c1, b];
+  }
+  function segAt(list) { var L = S.cur.items.segs; for (var i = 0; i < L.length; i++) if (L[i].node.indexOf(list) >= 0) return L[i]; return null; }
+  function rebend(g, q) {
+    var n = ES.sel[0], hs = handlesOf(), post = ES.pcb.bend === '90' ? '90' : '45', out = [], i;
+    var me = null; for (i = 0; i < S.cur.items.segs.length; i++) if (S.cur.items.segs[i].node === n) me = S.cur.items.segs[i];
+    var oth = null; for (i = 0; i < hs.length; i++) if (!(hs[i][0] === g.ref[0] && hs[i][1] === g.ref[1])) oth = [hs[i][0][hs[i][1]], hs[i][0][hs[i][1] + 1]];
+    function leg(node, fixed, sg) {
+      var L = Math.hypot(g.orig[0] - fixed[0], g.orig[1] - fixed[1]) || 1, dir = [(g.orig[0] - fixed[0]) / L, (g.orig[1] - fixed[1]) / L];
+      out.push({ node: node, pts: bend45(fixed, q, dir, post), w: sg ? sg.w : KV.val(node, 'width', 0.25), layer: KV.val(node, 'layer', ES.pcb.layer), net: sg ? sg.net : '' });
+    }
+    if (oth) leg(n, oth, me);
+    (g.att || []).forEach(function (a) {
+      if (!(a.list[0] === 'start' || a.list[0] === 'end') || !a.other) return;
+      var sg = segAt(a.list); if (!sg || sg.node === n) return;
+      a.seg = true; leg(sg.node, a.other, sg);
+    });
+    return out;
+  }
   var EDIT = KV.EDIT = {};
   // the net being routed: the board draws it strong and dims the rest (KiCad's net highlight while routing)
   EDIT.routeNet = function () { var rt = ES.rt; if (!rt || !isPcb()) return null; var n = rt.info && rt.info.net; if (!n) { try { n = rt.s.state().net; } catch (err) { n = null; } } return n || null; };
@@ -27842,7 +27900,7 @@ if (!KV.worker) {
     if (EDIT.auto && e.pointerType !== 'touch' && isPcb()) {
       var ia = intentAt(w, e, it);
       if (ia === 'route') { ES.g = { type: 'rstroke', sp: p, moved: false, w0: w, e0: e, auto: true }; return true; }
-      if (ia === 'move') { ES.g = { type: 'amove', it: it, start: w, sp: p, moved: false, e: e }; return true; }
+      if (ia === 'move' || ia === 'tdrag') { ES.g = { type: 'amove', it: it, start: w, sp: p, moved: false, e: e }; return true; }
       ES.g = { type: 'box', a: w, b: w, sp: p, moved: false, add: e.shiftKey, auto: true }; return true;
     }
     return false;
@@ -27894,7 +27952,7 @@ if (!KV.worker) {
     if (g.type === 'xt') { if (g.def.drag) g.def.drag(w, e); return; }
     if (g.type === 'tdrag') {
       if (!g.d) dragStart(g, w);
-      if (g.d) { var r = g.d.move(w); g.res = r; if (!r.ok && r.reason !== g.why) { g.why = r.reason; status(r.reason || '끌 수 없음', 'err'); } }
+      if (g.d) { var r = g.d.move(e && e.altKey ? w : pcbSnap(w, e, KV.val(g.node, 'layer', null))); g.res = r; if (!r.ok && r.reason !== g.why) { g.why = r.reason; status(r.reason || '끌 수 없음', 'err'); } }
       UI.render(); return;
     }
     if (g.type === 'box') g.b = w;
@@ -27908,8 +27966,12 @@ if (!KV.worker) {
       var n = ES.sel[0], q;
       if (isPcb()) q = (n[0] === 'segment' || n[0] === 'arc') ? pcbSnap(w, e, KV.val(n, 'layer', null)) : snapPt(w);
       else q = schSnap(w, e);
-      // a straight track or line keeps 45° / 90° steps while its end is dragged (hold Alt / Option for a free angle)
-      if (isPcb() && !e.altKey && (n[0] === 'segment' || n[0] === 'gr_line')) {
+      g.paths = null;
+      // a track end or corner: every track that meets there is bent again in 45° (or 90°) steps from its fixed end to
+      // the snapped point, like laying a new track (KiCad's corner drag); hold Alt / Option for a free angle
+      if (isPcb() && !e.altKey && n[0] === 'segment') { g.to = q; g.paths = rebend(g, q); UI.render(); return; }
+      // a straight line keeps 45° / 90° steps while its end is dragged (hold Alt / Option for a free angle)
+      if (isPcb() && !e.altKey && n[0] === 'gr_line') {
         var hs2 = handlesOf(), oth = null;
         for (var hi = 0; hi < hs2.length; hi++) if (!(hs2[hi][0] === g.ref[0] && hs2[hi][1] === g.ref[1])) { oth = [hs2[hi][0][hs2[hi][1]], hs2[hi][0][hs2[hi][1] + 1]]; break; }
         if (oth) {
@@ -27962,6 +28024,17 @@ if (!KV.worker) {
     } else if (g.type === 'handle') {
       var r = g.ref, to = g.to;
       if (same(to, g.orig)) { UI.render(); return; }
+      if (g.paths) {
+        var gp = g.paths;
+        edit('배선 끝점 옮기기', function (root) {
+          gp.forEach(function (pa) {
+            E.remove([pa.node]);
+            for (var k = 0; k + 1 < pa.pts.length; k++) if (!same(pa.pts[k], pa.pts[k + 1])) E.pcb.addSegment(root, pa.pts[k], pa.pts[k + 1], pa.w, pa.layer, pa.net);
+          });
+          applyAttach(g.att.filter(function (a) { return !a.seg; }), to[0] - g.orig[0], to[1] - g.orig[1], null);
+        });
+        return;
+      }
       edit('끝점 옮기기', function () {
         ed.set(r[0], r[1], r6(to[0])); ed.set(r[0], r[1] + 1, r6(to[1]));
         applyAttach(g.att, to[0] - g.orig[0], to[1] - g.orig[1], null);
@@ -28087,7 +28160,16 @@ if (!KV.worker) {
       ctx.fillStyle = paper; ctx.strokeStyle = MARK; ctx.lineWidth = 1.5;
       ctx.fillRect(s[0] - hsz, s[1] - hsz, hsz * 2, hsz * 2); ctx.strokeRect(s[0] - hsz, s[1] - hsz, hsz * 2, hsz * 2);
     });
-    if (g && g.type === 'handle' && g.moved) {
+    if (g && g.type === 'handle' && g.moved && g.paths) {
+      ctx.strokeStyle = ink; ctx.lineCap = 'round'; ctx.setLineDash([]);
+      g.paths.forEach(function (pa) {
+        ctx.lineWidth = Math.max(1.5, pa.w * UI.view().scale); ctx.globalAlpha = 0.55; ctx.beginPath();
+        pa.pts.forEach(function (r, k) { var s3 = P(r[0], r[1]); if (k) ctx.lineTo(s3[0], s3[1]); else ctx.moveTo(s3[0], s3[1]); });
+        ctx.stroke(); ctx.globalAlpha = 1;
+      });
+      if (g.to.snap) { var sq3 = P(g.to[0], g.to[1]); ctx.strokeStyle = MARK; ctx.lineWidth = 1.5; ctx.strokeRect(sq3[0] - 6, sq3[1] - 6, 12, 12); }
+      rubber(g.att.filter(function (a) { return !a.seg; }), g.to[0] - g.orig[0], g.to[1] - g.orig[1]);
+    } else if (g && g.type === 'handle' && g.moved) {
       var n0 = ES.sel[0], pts = E.refs(n0).P;
       ctx.strokeStyle = ink; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]);
       ctx.beginPath();
@@ -33277,7 +33359,7 @@ if (!KV.worker) {
     var ml = el('label', 'dchip'), mi = el('input'); mi.type = 'checkbox'; mi.id = 'minimapchk'; mi.checked = lsGet('kv.minimap', '0') === '1';
     ml.appendChild(mi); ml.appendChild(el('span', '', '미니맵')); disp.appendChild(ml);
     mi.onchange = function () { lsSet('kv.minimap', mi.checked ? '1' : '0'); showMini(mi.checked); };
-    var pf = $('fit'); if (pf) { var fb = btn('맞춤', '보드 전체 보기', function () { pf.click(); }, 'dchip dbtn'); disp.appendChild(fb); }
+    // (round 8: no 맞춤 chip in 보기, the user asked for it to go)
     // the schematic's sheet buttons
     var sn = $('fit2') ? $('fit2').parentNode : null; if (sn) { sn.classList.add('schnav'); disp.appendChild(sn); }
     var title = el('div', 'dlbl', '보기'); sp.insertBefore(title, lay); sp.insertBefore(disp, lay);
@@ -33317,7 +33399,7 @@ if (!KV.worker) {
     if (!d || !bboxOf(d)) { c.style.display = 'none'; return; }
     c.style.display = '';
     var bb = bboxOf(d), bw = Math.max(bb[2] - bb[0], 1e-3), bh = Math.max(bb[3] - bb[1], 1e-3);
-    var W = 200, H = Math.round(Math.max(70, Math.min(160, W * bh / bw))), dpr = Math.min(2, S().dpr || 1);
+    var W = 168, H = Math.round(Math.max(64, Math.min(136, W * bh / bw))), dpr = Math.min(2, S().dpr || 1);
     if (c.width !== W * dpr || c.height !== H * dpr) { c.width = W * dpr; c.height = H * dpr; c.style.width = W + 'px'; c.style.height = H + 'px'; mini.key = null; }
     var sc = Math.min((W - 10) / bw, (H - 10) / bh), mv = { scale: sc, flip: v.flip, dpr: dpr, w: W, h: H };
     mv.ox = v.flip ? W / 2 + (bb[0] + bb[2]) / 2 * sc : W / 2 - (bb[0] + bb[2]) / 2 * sc; mv.oy = H / 2 - (bb[1] + bb[3]) / 2 * sc;
@@ -33331,6 +33413,16 @@ if (!KV.worker) {
         if (d.type === 'pcb') d.render(x, mv, { zones: true, text: false, noRef: true, noVal: true, padNum: false, opacity: 1, op: S().o.op, dark: S().theme === 'dark' });
         else d.render(x, mv, { theme: S().theme });
       } catch (e) { /* a failed thumbnail must not stop the drawing */ }
+      // round 8: the board in grey and faded, so the red frame of the view is the only colour on it
+      try {
+        var id = x.getImageData(0, 0, mini.img.width, mini.img.height), px = id.data, dk = S().theme === 'dark', bg = dk ? 28 : 247;
+        for (var k = 0; k < px.length; k += 4) {
+          if (!px[k + 3]) continue;
+          var gy = 0.3 * px[k] + 0.59 * px[k + 1] + 0.11 * px[k + 2], g2 = bg + (gy - bg) * 0.55;
+          px[k] = px[k + 1] = px[k + 2] = g2; px[k + 3] = Math.round(px[k + 3] * 0.8);
+        }
+        x.putImageData(id, 0, 0);
+      } catch (e) { /* tainted or unsupported: keep the colours */ }
       mini.key = key; mini.t = now;
     }
     var cx = c.getContext('2d'); cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, c.width, c.height);
@@ -33338,8 +33430,11 @@ if (!KV.worker) {
     var a = KV.s2w(v, 0, 0), b = KV.s2w(v, S().cw, S().ch), p = KV.w2s(mv, a[0], a[1]), q = KV.w2s(mv, b[0], b[1]);
     var x0 = Math.max(1, Math.min(p[0], q[0])), y0 = Math.max(1, Math.min(p[1], q[1])), x1 = Math.min(W - 1, Math.max(p[0], q[0])), y1 = Math.min(H - 1, Math.max(p[1], q[1]));
     cx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    cx.lineWidth = 1.5; cx.strokeStyle = isDark() ? '#F7F7F5' : '#E0412F';
-    if (x1 > x0 && y1 > y0) cx.strokeRect(x0 + .5, y0 + .5, x1 - x0 - 1, y1 - y0 - 1);
+    // the part on screen: a red frame filled with light red, the same in light and dark
+    if (x1 > x0 && y1 > y0) {
+      cx.fillStyle = 'rgba(224,65,47,.22)'; cx.fillRect(x0, y0, x1 - x0, y1 - y0);
+      cx.lineWidth = 2; cx.strokeStyle = '#E0412F'; cx.strokeRect(x0 + 1, y0 + 1, Math.max(1, x1 - x0 - 2), Math.max(1, y1 - y0 - 2));
+    }
     mini.vr = [x0, y0, x1, y1];
   }
   KV.minimap = { show: showMini, state: function () { return mini ? { on: !mini.c.classList.contains('hidden'), rect: mini.vr || null, key: mini.key } : { on: false }; } };
@@ -33432,6 +33527,11 @@ if (!KV.worker) {
       expSec.appendChild(fexp);
     }
   }
+  // round 8: the project name and its details right under the documents; the file buttons stay at the bottom
+  var projSec = el('div', 'sec'); projSec.id = 'projsec';
+  projSec.appendChild(el('h2', '', '프로젝트 · Project'));
+  var pinfo = $('projinfo'); if (pinfo) projSec.appendChild(pinfo);
+  scroll.insertBefore(projSec, docSec.nextSibling);
   var rs = $('recentsec'); if (rs) { var rh = rs.querySelector('h2'); if (rh) rh.textContent = '최근 · Recent'; }
   function secOf(id) { var e = $(id); return e ? (e.classList.contains('sec') ? e : e.closest('.sec')) : null; }
   function headSec(word) {
@@ -33440,7 +33540,7 @@ if (!KV.worker) {
     return null;
   }
   function order() {
-    var first = [docSec, secOf('dims'), secOf('sel'), secOf('q')], last = [rs, fileSec, expSec];
+    var first = [docSec, projSec, secOf('dims'), secOf('sel'), secOf('q')], last = [rs, fileSec, expSec];
     var mid = [], tool = $('toolsec');
     Array.prototype.forEach.call(scroll.children, function (c) { if (first.indexOf(c) < 0 && last.indexOf(c) < 0 && c !== tool) mid.push(c); });
     var want = first.concat(tool ? [tool] : [], mid, last).filter(Boolean);
@@ -33483,6 +33583,8 @@ if (!KV.worker) {
       setTimeout(function () { try { if (V.resize) V.resize(); window.dispatchEvent(new Event("resize")); } catch (e) { /* */ } }, 30);
     }
     docSec.classList.toggle('nodocs', !S().files.length);
+    if (rs) { var rh2 = rs.querySelector('h2'); if (rh2) { var want = !S().cur ? '프로젝트 · Projects' : '최근 · Recent'; if (rh2.textContent !== want) rh2.textContent = want; } }
+    projSec.classList.toggle('hidden', !pinfo || pinfo.classList.contains('hidden'));
     order(); syncTheme();
   }
   KV.round7 = { sync: sync, order: order };
@@ -33634,7 +33736,7 @@ if (!KV.worker) {
 })();
 }
 })();
-if (typeof window !== 'undefined' && typeof document !== 'undefined') { window.KV_BUILD = 'd5b74b9d5ee5'; if ('serviceWorker' in navigator && location.protocol !== 'file:') { window.addEventListener('load', function () { var had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function (e) { console.warn('offline cache off', e); }); navigator.serviceWorker.addEventListener('controllerchange', function () { if (!had) return; var n = document.createElement('div'); n.id = 'kvupd'; n.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99999;background:#fff;border:1px solid #999;border-radius:8px;padding:8px 12px;font:14px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.15)'; n.textContent = '새 버전 · New version — '; var b = document.createElement('button'); b.textContent = '다시 불러오기 · Reload'; b.style.cssText = 'min-height:36px;margin-left:6px'; b.onclick = function () { location.reload(); }; n.appendChild(b); document.body.appendChild(n); }); }); } }
+if (typeof window !== 'undefined' && typeof document !== 'undefined') { window.KV_BUILD = '57f5b0a7107b'; if ('serviceWorker' in navigator && location.protocol !== 'file:') { window.addEventListener('load', function () { var had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function (e) { console.warn('offline cache off', e); }); navigator.serviceWorker.addEventListener('controllerchange', function () { if (!had) return; var n = document.createElement('div'); n.id = 'kvupd'; n.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99999;background:#fff;border:1px solid #999;border-radius:8px;padding:8px 12px;font:14px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.15)'; n.textContent = '새 버전 · New version — '; var b = document.createElement('button'); b.textContent = '다시 불러오기 · Reload'; b.style.cssText = 'min-height:36px;margin-left:6px'; b.onclick = function () { location.reload(); }; n.appendChild(b); document.body.appendChild(n); }); }); } }
 
 </script>
 </body>

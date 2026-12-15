@@ -24,7 +24,7 @@
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>UIFileSharingEnabled</key><true/>
-	<key>LSSupportsOpeningDocumentsInPlace</key><false/>
+	<key>LSSupportsOpeningDocumentsInPlace</key><true/>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>

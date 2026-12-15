@@ -181,8 +181,27 @@ final class WebViewController: UIViewController, UIScrollViewDelegate, WKNavigat
             haptic(body["kind"] as? String ?? "align", x: (body["x"] as? NSNumber)?.doubleValue ?? Double(fallback.x), y: (body["y"] as? NSNumber)?.doubleValue ?? Double(fallback.y))
         case "save":
             save(files: body["files"] as? [[String: Any]] ?? [])
+        case "store":
+            store(project: body["project"] as? String ?? "project", files: body["files"] as? [[String: String]] ?? [])
         default: break
         }
+    }
+
+    // the app's own folder: Documents/<project>/ (shown in the Files app under 「나의 iPad › KiCadPad」)
+    private func store(project: String, files: [[String: String]]) {
+        guard let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
+        var safeP = project.replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "..", with: "_")
+        if safeP.isEmpty { safeP = "project" }
+        let dir = docs.appendingPathComponent(safeP, isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        var n = 0
+        for f in files {
+            guard let name = f["name"], let text = f["text"] else { continue }
+            let safe = name.replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "..", with: "_")
+            if safe.isEmpty { continue }
+            if (try? text.write(to: dir.appendingPathComponent(safe), atomically: true, encoding: .utf8)) != nil { n += 1 }
+        }
+        webView.evaluateJavaScript("window.KV_stored && window.KV_stored(\(n))", completionHandler: nil)
     }
 
     private func save(files: [[String: Any]]) {

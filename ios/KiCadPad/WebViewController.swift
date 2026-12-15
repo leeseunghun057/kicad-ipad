@@ -278,11 +278,11 @@ final class WebViewController: UIViewController, UIScrollViewDelegate, WKNavigat
         webView.callAsyncJavaScript(js, arguments: [:], in: nil, in: .page) { [weak self] result in
             guard let self = self else { return }
             var report: [String: Any] = [:]
-            report["pageZoomMax"] = Double(self.webView.scrollView.maximumZoomScale)
             switch result {
             case .success(let v): if let s = v as? String, let d = s.data(using: .utf8), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] { report = o }
             case .failure(let e): report["jsError"] = String(describing: e)
             }
+            report["pageZoomMax"] = Double(self.webView.scrollView.maximumZoomScale)
             // the native Pencil path: the same call a double tap makes
             self.pencil("tap") { tapResult in
                 report["pencilTap"] = tapResult

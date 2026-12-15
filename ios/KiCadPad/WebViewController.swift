@@ -70,7 +70,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             return
         }
         webView.load(URLRequest(url: URL(string: "\(SchemeHandler.scheme)://app/index.html")!))
-        if selfTest { DispatchQueue.main.asyncAfter(deadline: .now() + 25) { [weak self] in self?.runSelfTest(reason: "timeout") } }
+        if selfTest { DispatchQueue.main.asyncAfter(deadline: .now() + 70) { [weak self] in self?.runSelfTest(reason: "timeout") } }
     }
 
     override var prefersHomeIndicatorAutoHidden: Bool { true }
@@ -240,7 +240,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         if testRan { return }
         testRan = true
         let js = """
-        const out = { reason: '\(reason)', build: window.KV_BUILD || '', href: location.href, ua: navigator.userAgent };
+        for (let i = 0; i < 600 && !(window.KiCadViewer && window.KV_pencil); i++) await new Promise(r => setTimeout(r, 100));
+        const out = { reason: '\(reason)', waited: performance.now() | 0, build: window.KV_BUILD || '', href: location.href, ua: navigator.userAgent };
         const V = window.KiCadViewer, KV = V && V.KV;
         out.app = !!KV; out.native = !!(KV && KV.native);
         out.idb = await new Promise(r => { try { const q = indexedDB.open('kv-selftest', 1); q.onsuccess = () => { q.result.close(); r(true); }; q.onerror = () => r(String(q.error)); } catch (e) { r(String(e)); } });
@@ -251,7 +252,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         out.doc = KV && KV.UI.S.cur ? (KV.UI.S.cur.type || 'open') : null;
         if (KV && KV.EDIT) { KV.EDIT.setTool('route'); KV.EDIT.setTool('select'); }
         out.toolBefore = KV && KV.EDIT ? KV.EDIT.state.tool : null;
-        out.shared = await navigator.share({ files: [new File(['(kicad_pcb)'], 'saved.kicad_pcb')] }).then(() => 'ok', e => String(e));
+        out.shared = !navigator.share ? 'no share' : await navigator.share({ files: [new File(['(kicad_pcb)'], 'saved.kicad_pcb')] }).then(() => 'ok', e => String(e));
         out.palette = window.KV_pencil ? window.KV_pencil('squeeze', 300, 300) : null;
         out.paletteShown = !!document.getElementById('pencil-pal');
         if (out.paletteShown) window.KV_pencil('squeeze');
@@ -260,7 +261,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
           window.KV_pencilRoll(0, true); out.roll = window.KV_pencilRoll(95, false); KV.EDIT.undo(); KV.EDIT.setSel([]);
         }
         if (KV && KV.EDIT) { KV.EDIT.setTool('route'); KV.EDIT.setTool('select'); }
-        out.errors = (window.KV_errors || []).length;
+        out.errors = (window.KV_errors || []).length; out.errList = (window.KV_errors || []).slice(0, 5).map(String);
         return JSON.stringify(out);
         """
         webView.callAsyncJavaScript(js, arguments: [:], in: nil, in: .page) { [weak self] result in

@@ -27355,6 +27355,11 @@ if (!KV.worker) {
   EDIT.snapPt = snapPt; EDIT.gridOrigin = gridOrg; EDIT.isLocked = isLocked; EDIT.center = center; EDIT.itemsOf = itemsOf; EDIT.withGroups = withGroups; EDIT.selNodes = selNodes; EDIT.cancelDraft = cancelDraft; EDIT.isFpEdit = function () { return !!fpEd(); }; EDIT.isSymEdit = function () { return !!symEd(); };
   EDIT.routeRules = routeRules; EDIT.proDru = proDru;
   EDIT.route = { start: routeStart, move: routeMove, fix: routeFix, finish: routeFinish, cancel: routeCancel, via: routeVia, undoLeg: routeUndoLeg };
+  EDIT.toolLabel = function (t) {
+    var ks = Object.keys(btnEls);
+    for (var i = 0; i < ks.length; i++) { var o = btnEls[ks[i]]; if (o.b.tool === t) return String(o.el.textContent || '').split(' · ')[0].trim() || t; }
+    return null;
+  };
   EDIT.prevTool = function () { var p = ES.prevTool || 'select'; if (p === ES.tool) p = 'select'; setTool(p); };
   buildBar(); offerRestore();
 })();
@@ -27547,7 +27552,9 @@ if (!KV.worker) {
       var t0 = Date.now(), r = await KV.Work.zoneFill(doc, opts);
       var isl = 0; (r.zones || []).forEach(function (z) { isl += z.removedIslands || 0; });
       EDIT.edit(onlySel ? '고른 구역 채우기' : '구역 채우기', function () { KV.ZoneFill.apply(doc, r); });
-      status('구역 채움 · ' + (r.zones || []).length + '개 · 떨어진 섬 ' + isl + '개 지움 · ' + ((Date.now() - t0) / 1000).toFixed(1) + '초' + (r.warnings && r.warnings.length ? ' · ' + r.warnings[0] : ''));
+      var empty = (r.zones || []).filter(function (z) { var L = z.layers || {}; return !Object.keys(L).some(function (k) { return L[k] && L[k].polygons && L[k].polygons.length; }); });
+      status('구역 채움 · ' + (r.zones || []).length + '개 · 떨어진 섬 ' + isl + '개 지움 · ' + ((Date.now() - t0) / 1000).toFixed(1) + '초' +
+        (empty.length ? ' · 채울 자리가 없는 구역 ' + empty.length + '개 (보드 외곽선 밖이거나 너무 좁음)' : '') + (r.warnings && r.warnings.length ? ' · ' + r.warnings[0] : ''));
     });
   }
   function unfillZones() {
@@ -27854,7 +27861,7 @@ if (!KV.worker) {
   var NAMES = { select: '선택', box: '범위', route: '배선', via: '비아', line: '선', ptext: '글자', wire: '와이어', label: '라벨', glabel: '전역', hlabel: '계층', junction: '접점', nc: 'NC', stext: '글자', symbol: '부품' };
   function sync() {
     var st = EDIT.state, p = st.prevTool && st.prevTool !== st.tool ? st.prevTool : 'select';
-    b.innerHTML = '⇄<small>' + (NAMES[p] || p) + '</small>';
+    b.innerHTML = '⇄<small>' + (NAMES[p] || (EDIT.toolLabel && EDIT.toolLabel(p)) || p) + '</small>';
     b.classList.toggle('hidden', !S.cur || (st.tool === 'select' && (!st.prevTool || st.prevTool === 'select')));
   }
   b.onclick = function () { EDIT.prevTool(); sync(); };
@@ -30987,7 +30994,7 @@ if (!KV.worker) {
 })();
 }
 })();
-if (typeof window !== 'undefined' && typeof document !== 'undefined') { window.KV_BUILD = '58813958730b'; if ('serviceWorker' in navigator && location.protocol !== 'file:') { window.addEventListener('load', function () { var had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function (e) { console.warn('offline cache off', e); }); navigator.serviceWorker.addEventListener('controllerchange', function () { if (!had) return; var n = document.createElement('div'); n.id = 'kvupd'; n.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99999;background:#fff;border:1px solid #999;border-radius:8px;padding:8px 12px;font:14px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.15)'; n.textContent = '새 버전 · New version — '; var b = document.createElement('button'); b.textContent = '다시 불러오기 · Reload'; b.style.cssText = 'min-height:36px;margin-left:6px'; b.onclick = function () { location.reload(); }; n.appendChild(b); document.body.appendChild(n); }); }); } }
+if (typeof window !== 'undefined' && typeof document !== 'undefined') { window.KV_BUILD = 'b40fc7b823fb'; if ('serviceWorker' in navigator && location.protocol !== 'file:') { window.addEventListener('load', function () { var had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function (e) { console.warn('offline cache off', e); }); navigator.serviceWorker.addEventListener('controllerchange', function () { if (!had) return; var n = document.createElement('div'); n.id = 'kvupd'; n.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99999;background:#fff;border:1px solid #999;border-radius:8px;padding:8px 12px;font:14px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.15)'; n.textContent = '새 버전 · New version — '; var b = document.createElement('button'); b.textContent = '다시 불러오기 · Reload'; b.style.cssText = 'min-height:36px;margin-left:6px'; b.onclick = function () { location.reload(); }; n.appendChild(b); document.body.appendChild(n); }); }); } }
 
 </script>
 </body>

@@ -19448,13 +19448,15 @@ if (!KV.worker) {
       W.lines.push(line);
     });
   };
+  // an item that the track may touch: same net, or — for a track with no net — the session's own new track
+  function ownNet(it, net) { return it.net ? it.net === net : (!net && it.kind === 'routed'); }
   // hull provider for a moving track (net, width) on one layer. filter(item) -> false to ignore an item.
   World.prototype.hfn = function (L, net, w, mode, filter, extra) {
     var W = this, pad = (W.maxClr + w / 2 + MARGIN) * 1.1 + 0.01, ex = new Set(), tight = new Set(), cache = new Map();
     var f = function (ax, ay, bx, by) {
       var bb = [Math.min(ax, bx) - pad, Math.min(ay, by) - pad, Math.max(ax, bx) + pad, Math.max(ay, by) + pad], sb = [Math.min(ax, bx), Math.min(ay, by), Math.max(ax, bx), Math.max(ay, by)], out = [];
       W.query(L, bb, function (it) {
-        if (ex.has(it.id) || (it.net && it.net === net) || (filter && !filter(it))) return;
+        if (ex.has(it.id) || ownNet(it, net) || (filter && !filter(it))) return;
         if (it.kind === 'keepout' && !it.tracks) return;
         var h = cache.get(it.id);
         if (h === undefined) { h = W.hull(it, W.clr(it, net) + w / 2 + MARGIN, tight.has(it.id) ? 'tight' : mode); cache.set(it.id, h); }
@@ -19477,7 +19479,7 @@ if (!KV.worker) {
     segs.forEach(function (s) {
       var bb = [Math.min(s.a[0], s.b[0]) - W.maxClr - s.w, Math.min(s.a[1], s.b[1]) - W.maxClr - s.w, Math.max(s.a[0], s.b[0]) + W.maxClr + s.w, Math.max(s.a[1], s.b[1]) + W.maxClr + s.w];
       W.query(s.layer, bb, function (it) {
-        if ((it.net && it.net === net) || (skip && skip(it))) return;
+        if (ownNet(it, net) || (skip && skip(it))) return;
         if (it.kind === 'keepout') { if (!it.tracks) return; if (it.poly && (inPoly(it.poly, s.a[0], s.a[1]) || inPoly(it.poly, s.b[0], s.b[1]))) { out.push({ item: it, d: -1, need: 0 }); return; } }
         var need = W.clr(it, net), d = dSegShape(s.a[0], s.a[1], s.b[0], s.b[1], it.shape) - s.w / 2;
         if (d < need - 1e-6) out.push({ item: it, d: d, need: need });
@@ -19487,7 +19489,7 @@ if (!KV.worker) {
       var r = v.size / 2, bb = [v.x - r - W.maxClr, v.y - r - W.maxClr, v.x + r + W.maxClr, v.y + r + W.maxClr];
       (v.layers || W.cu).forEach(function (L) {
         W.query(L, bb, function (it) {
-          if ((it.net && it.net === net) || (skip && skip(it))) return;
+          if (ownNet(it, net) || (skip && skip(it))) return;
           if (it.kind === 'keepout') { if (!it.vias) return; if (it.poly && inPoly(it.poly, v.x, v.y)) { out.push({ item: it, d: -1, need: 0 }); return; } }
           var need = Math.max(W.clr(it, net), it.kind === 'hole' || it.kind === 'edge' || it.kind === 'keepout' ? 0 : v.drill / 2 + W.holeClr - r), d = dSegShape(v.x, v.y, v.x, v.y, it.shape) - r;
           if (d < need - 1e-6) out.push({ item: it, d: d, need: need });
@@ -19852,7 +19854,7 @@ if (!KV.worker) {
       S.layer = l.layer;
       return preview(null, { ok: true });
     };
-    api.state = function () { return { net: S.net, layer: S.layer, width: S.w, legs: S.legs.length, tip: tip(), done: S.done, mode: S.mode }; };
+    api.state = function () { var l = S.legs[S.legs.length - 1]; return { net: S.net, layer: S.layer, width: S.w, legs: S.legs.length, tip: tip(), done: S.done, mode: S.mode, lastLeg: l && l.pts ? l.pts.slice() : null, lastVia: !!(l && l.via) }; };
     api.finish = function () {
       if (S.head && S.head.ok && S.head.pts.length > 1) commit();
       var out = { add: [], modify: [], remove: [] };
@@ -26366,6 +26368,71 @@ if (!KV.worker) {
     edit('배선', function (root) { KV.Router.apply(root, edits); });
   }
   function routeCancel() { var rt = ES.rt; if (!rt) return; ES.rt = null; try { rt.s.cancel(); } catch (err) { console.error(err); } buildBar(); UI.render(); status('배선 취소'); }
+  // ---------- pen stroke routing ----------
+  // A stroke with the Pencil (or mouse) in the route tool lays a track that follows the stroke:
+  // the router keeps the head legal (45° posture, snapping to pads and tracks, walking around or shoving
+  // obstacles as the mode says), the stroke's bends become fixed corners, and going back over the last
+  // leg takes it away again, so a wobbly hand-drawn line comes out as a clean KiCad track.
+  function dPS(p, a, b) {
+    var dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy, t = L ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L : 0;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+  }
+  function dPL(p, pts) { var m = Infinity; for (var i = 0; i + 1 < pts.length; i++) m = Math.min(m, dPS(p, pts[i], pts[i + 1])); if (pts.length === 1) m = Math.hypot(p[0] - pts[0][0], p[1] - pts[0][1]); return m; }
+  // pull a point onto the nearest 45° direction from a, when the hand was nearly on it (no tiny jogs)
+  function alignTo(a, p, lim) {
+    var dx = p[0] - a[0], dy = p[1] - a[1], L = Math.hypot(dx, dy); if (L < 1e-9) return p;
+    var step = ES.pcb.bend === '90' ? Math.PI / 2 : Math.PI / 4, ang = Math.atan2(dy, dx), q = Math.round(ang / step) * step;
+    if (Math.abs(ang - q) > 14 * Math.PI / 180) return p;
+    var ux = Math.cos(q), uy = Math.sin(q), t = dx * ux + dy * uy;
+    if (lim && Math.abs(dx * uy - dy * ux) > lim) return p;
+    return [r6(a[0] + ux * t), r6(a[1] + uy * t)];
+  }
+  function strokeInit(g) {
+    var st = ES.rt.s.state();
+    g.S = { A: st.tip || g.w0, pts: [st.tip || g.w0], tries: 0, n0: st.legs };
+  }
+  function strokeMove(g, w, e) {
+    if (!ES.rt || ES.rt.s.state().done) return;
+    if (!g.S) strokeInit(g);
+    g.e = e;
+    var S = g.S, st = ES.rt.s.state(), wid = st.width || 0.25, tol = tolW(e);
+    S.pts.push(w);
+    // going back over the last fixed leg takes it away (KiCad folds the track back instead of refusing)
+    if (st.legs > S.n0 && st.lastLeg && st.lastLeg.length > 1 && !st.lastVia) {
+      var R = Math.max(wid * 1.5, tol);
+      if (dPL(w, st.lastLeg) < R && Math.hypot(w[0] - S.A[0], w[1] - S.A[1]) > R * 1.5) {
+        ES.rt.s.undoLeg(); var t2 = ES.rt.s.state().tip || st.lastLeg[0];
+        S.A = t2; S.pts = [t2, w]; S.tries = 0;
+        status('되짚어서 마지막 구간을 지움');
+        routeMove(w); return;
+      }
+    }
+    // a bend in the stroke becomes a fixed corner, so the track keeps the path the pen took
+    var thr = Math.max(wid * 3, tol * 2.5), k = -1, dev = 0;
+    if (S.pts.length > 3 && S.pts.length - S.tries > 6) {
+      for (var i = 1; i < S.pts.length - 1; i++) { var d = dPS(S.pts[i], S.A, w); if (d > dev) { dev = d; k = i; } }
+      if (dev > thr && Math.hypot(S.pts[k][0] - S.A[0], S.pts[k][1] - S.A[1]) > thr && Math.hypot(w[0] - S.pts[k][0], w[1] - S.pts[k][1]) > thr) {
+        var B = alignTo(S.A, snapPt(S.pts[k]), Math.max(wid * 2, tol * 1.5));
+        ES.rt.s.move(B);
+        var res = ES.rt.s.fix(B);
+        if (res.fixed) {
+          if (res.done) { routeShow(res); g.ended = true; routeFinish(); status('배선을 이어 붙임 (끝 패드·배선에 닿음)'); return; }
+          var t3 = ES.rt.s.state().tip || B;
+          S.A = t3; S.pts = [t3].concat(S.pts.slice(k + 1)); S.tries = 0;
+        } else S.tries = S.pts.length;
+      }
+    }
+    routeMove(w);
+  }
+  function strokeUp(g, w) {
+    if (!ES.rt) return;
+    var s = ES.rt.s, A0 = (g.S && g.S.A) || s.state().tip, sn = pcbSnap(w, g.e || null, s.state().layer); w = sn.snap ? sn : A0 ? alignTo(A0, sn, Math.max((s.state().width || 0.25) * 2, tolW(g.e) * 1.5)) : sn; s.move(w);
+    var res = s.fix(w);
+    if (res.fixed) { routeShow(res); routeFinish(); return; }
+    if (s.state().legs) { var why = res.reason || ''; routeFinish(); status('끝부분은 놓을 수 없어 고정한 데까지 배선함' + (why ? ': ' + why : ''), 'err'); }
+    else { var why2 = res.reason || ''; routeCancel(); status('여기로는 배선할 수 없음' + (why2 ? ': ' + why2 : ''), 'err'); }
+  }
   function routeUndoLeg() {
     var rt = ES.rt; if (!rt) return;
     var st = rt.s.state();
@@ -26589,7 +26656,8 @@ if (!KV.worker) {
     var w = world(p);
     startPress(p, e);
     if (ES.tool === 'box') { ES.g = { type: 'box', a: w, b: w, sp: p, moved: false, add: e.shiftKey }; return true; }
-    if (ES.tool === 'route' && ES.rt) { ES.g = { type: 'route', sp: p, moved: false }; return true; }
+    if (ES.tool === 'route' && ES.rt) { ES.g = { type: 'route', sp: p, moved: false, w0: w }; return true; }
+    if (ES.tool === 'route' && !ES.rt && e.pointerType !== 'touch' && KV.Router && isPcb() && !fpEd()) { ES.g = { type: 'rstroke', sp: p, moved: false, w0: w, e0: e }; return true; }
     if (XT[ES.tool] && XT[ES.tool].down && XT[ES.tool].down(w, e, p)) { cancelPress(); ES.g = { type: 'xt', def: XT[ES.tool], sp: p, moved: false }; return true; }
     if (ES.tool !== 'select') return false;
     var h = hitHandle(p, e);
@@ -26616,7 +26684,14 @@ if (!KV.worker) {
     if (!g.moved && Math.hypot(p[0] - g.sp[0], p[1] - g.sp[1]) > (e.pointerType === 'touch' ? 8 : 4)) { g.moved = true; cancelPress(); }
     if (!g.moved) return;
     var w = world(p);
-    if (g.type === 'route') { routeMove(w); return; }
+    if (g.type === 'rstroke') {
+      g.type = 'route'; g.fromStroke = true; cancelPress();
+      routeStart(g.w0, g.e0);
+      if (!ES.rt) { g.type = 'dead'; return; }
+      strokeInit(g);
+    }
+    if (g.type === 'dead') return;
+    if (g.type === 'route') { if (!g.ended) strokeMove(g, w, e); return; }
     if (g.type === 'xt') { if (g.def.drag) g.def.drag(w, e); return; }
     if (g.type === 'tdrag') {
       if (!g.d) dragStart(g, w);
@@ -26643,7 +26718,8 @@ if (!KV.worker) {
     if (g && g.type === 'xt' && !ES.lpFired) { if (g.def.up) g.def.up(world(p), e, g.moved); return; }
     if (ES.lpFired) { if (g && g.type === 'xt' && g.def.cancel) g.def.cancel(); ES.lpFired = false; UI.render(); return; }
     if (!g || !g.moved) { if (g && g.type === 'tdrag' && g.d) g.d.cancel(); EDIT.tap(p, e, true); return; }
-    if (g.type === 'route') { if (ES.rt) routeFix(world(p)); return; }
+    if (g.type === 'dead') return;
+    if (g.type === 'route') { if (g.ended || !ES.rt) return; if (g.fromStroke) strokeUp(g, world(p)); else routeFix(world(p)); return; }
     if (g.type === 'tdrag') {
       if (!g.d) { UI.render(); return; }
       var de = g.d.finish();
@@ -30994,7 +31070,7 @@ if (!KV.worker) {
 })();
 }
 })();
-if (typeof window !== 'undefined' && typeof document !== 'undefined') { window.KV_BUILD = 'b40fc7b823fb'; if ('serviceWorker' in navigator && location.protocol !== 'file:') { window.addEventListener('load', function () { var had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function (e) { console.warn('offline cache off', e); }); navigator.serviceWorker.addEventListener('controllerchange', function () { if (!had) return; var n = document.createElement('div'); n.id = 'kvupd'; n.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99999;background:#fff;border:1px solid #999;border-radius:8px;padding:8px 12px;font:14px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.15)'; n.textContent = '새 버전 · New version — '; var b = document.createElement('button'); b.textContent = '다시 불러오기 · Reload'; b.style.cssText = 'min-height:36px;margin-left:6px'; b.onclick = function () { location.reload(); }; n.appendChild(b); document.body.appendChild(n); }); }); } }
+if (typeof window !== 'undefined' && typeof document !== 'undefined') { window.KV_BUILD = 'bea71632d8c5'; if ('serviceWorker' in navigator && location.protocol !== 'file:') { window.addEventListener('load', function () { var had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function (e) { console.warn('offline cache off', e); }); navigator.serviceWorker.addEventListener('controllerchange', function () { if (!had) return; var n = document.createElement('div'); n.id = 'kvupd'; n.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99999;background:#fff;border:1px solid #999;border-radius:8px;padding:8px 12px;font:14px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.15)'; n.textContent = '새 버전 · New version — '; var b = document.createElement('button'); b.textContent = '다시 불러오기 · Reload'; b.style.cssText = 'min-height:36px;margin-left:6px'; b.onclick = function () { location.reload(); }; n.appendChild(b); document.body.appendChild(n); }); }); } }
 
 </script>
 </body>

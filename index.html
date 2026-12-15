@@ -25608,6 +25608,15 @@ if (!KV.worker) {
     if (f.arrayBuffer) return f.arrayBuffer();
     return new Promise(function (ok, no) { var r = new FileReader(); r.onload = function () { ok(r.result); }; r.onerror = function () { no(r.error); }; r.readAsArrayBuffer(f); });
   }
+  async function sniffKind(f) {
+    try {
+      var b = new Uint8Array(await readBuf(f.slice ? f.slice(0, 256) : f)).subarray(0, 256);
+      if (b[0] === 0x50 && b[1] === 0x4b && b[2] === 3 && b[3] === 4) return 'zip';
+      var t = ''; for (var k = 0; k < b.length; k++) t += String.fromCharCode(b[k]);
+      var m = /^\s*\(\s*kicad_(pcb|sch)\b/.exec(t.replace(/^\uFEFF|^\xEF\xBB\xBF/, ''));
+      return m ? m[1] : null;
+    } catch (e) { return null; }
+  }
   function shortName(n) { return String(n).replace(/\\/g, '/').split('/').pop(); }
   async function loadFiles(list) {
     var files = Array.prototype.slice.call(list || []), items = [], skipped = [], errors = [], i, f, added = [], firstKey = null, extras = [], models = [];
@@ -25630,7 +25639,16 @@ if (!KV.worker) {
           if (f.size > MODEL_MAX) skipped.push(f.name + ' (3D 모델이 너무 큼)');
           else models.push({ name: f.webkitRelativePath || f.name, text: await readText(f) });
         } else if (/\.(sch|brd)$/i.test(f.name)) skipped.push(f.name + ' (KiCad 5 이전 형식)');
-        else skipped.push(f.name);
+        else {
+          // name without a usable extension (some share sheets / pickers rename files): look at the content
+          var kindS = await sniffKind(f);
+          if (kindS === 'zip') {
+            var ent2 = await KV.unzip(await readBuf(f), function (n) { return (EXT.test(n) || XEXT.test(n) || MEXT.test(n)) && !/(^|\/)(__MACOSX\/|\._)/.test(n) && !/-backups\//.test(n); });
+            if (!ent2.length) skipped.push(f.name + ' (안에 KiCad 파일 없음)');
+            ent2.forEach(function (e) { if (MEXT.test(e.name)) models.push({ name: e.name, text: e.text }); else if (XEXT.test(e.name)) extras.push({ name: e.name, text: e.text }); else items.push({ name: shortName(e.name), path: e.name, size: e.size, text: e.text }); });
+          } else if (kindS) items.push({ name: shortName(f.name).replace(/\.[^.\/]*$/, '') + '.kicad_' + kindS, size: f.size, file: f });
+          else skipped.push(f.name);
+        }
       } catch (e) { errors.push(f.name + ': ' + (e && e.message || e)); }
     }
     for (i = 0; i < items.length; i++) {
@@ -30967,7 +30985,7 @@ if (!KV.worker) {
 })();
 }
 })();
-if (typeof window !== 'undefined' && typeof document !== 'undefined') { window.KV_BUILD = '74db5703fbb4'; if ('serviceWorker' in navigator && location.protocol !== 'file:') { window.addEventListener('load', function () { var had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function (e) { console.warn('offline cache off', e); }); navigator.serviceWorker.addEventListener('controllerchange', function () { if (!had) return; var n = document.createElement('div'); n.id = 'kvupd'; n.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99999;background:#fff;border:1px solid #999;border-radius:8px;padding:8px 12px;font:14px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.15)'; n.textContent = '새 버전 · New version — '; var b = document.createElement('button'); b.textContent = '다시 불러오기 · Reload'; b.style.cssText = 'min-height:36px;margin-left:6px'; b.onclick = function () { location.reload(); }; n.appendChild(b); document.body.appendChild(n); }); }); } }
+if (typeof window !== 'undefined' && typeof document !== 'undefined') { window.KV_BUILD = '0d032c39786b'; if ('serviceWorker' in navigator && location.protocol !== 'file:') { window.addEventListener('load', function () { var had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function (e) { console.warn('offline cache off', e); }); navigator.serviceWorker.addEventListener('controllerchange', function () { if (!had) return; var n = document.createElement('div'); n.id = 'kvupd'; n.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99999;background:#fff;border:1px solid #999;border-radius:8px;padding:8px 12px;font:14px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.15)'; n.textContent = '새 버전 · New version — '; var b = document.createElement('button'); b.textContent = '다시 불러오기 · Reload'; b.style.cssText = 'min-height:36px;margin-left:6px'; b.onclick = function () { location.reload(); }; n.appendChild(b); document.body.appendChild(n); }); }); } }
 
 </script>
 </body>

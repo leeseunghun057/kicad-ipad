@@ -505,6 +505,54 @@ body.focus aside .scroll{justify-content:flex-start}
 .tx-chips button{font-size:11.5px}
 .tx-chips button:not(.on){color:var(--ink-3,#999);text-decoration:line-through}
 .tx-chips button.on{background:var(--ink);color:var(--paper)}
+
+/* ---- round 5: edge to edge drawing, side quick menu, state chips, small ? ---- */
+@media (display-mode: standalone){html{padding:0!important}}
+body.focus{padding:0!important}
+body.focus #fbar{left:calc(8px + env(safe-area-inset-left));top:calc(8px + env(safe-area-inset-top));align-items:center}
+body.focus #side-wrap{top:calc(6px + env(safe-area-inset-top));right:calc(6px + env(safe-area-inset-right))}
+body.focus #fbar button:disabled{opacity:.35}
+body.focus #edtools button[data-k=undo],body.focus #edtools button[data-k=redo]{display:none!important}
+body.focus.pcbdoc #swapbtn{display:none!important}
+body.focus #erasechip{display:none!important}
+#qstate{display:flex;gap:4px;align-items:center;margin-left:4px}
+#qstate:empty{display:none}
+body.focus #fbar .qchip{min-width:0;min-height:32px;height:32px;padding:0 10px 0 8px;border-radius:16px;border:1px solid var(--hair,#ccc);background:rgba(247,247,245,.9);display:inline-flex;align-items:center;gap:6px;font-family:var(--font-mono);font-size:11px;letter-spacing:.02em;color:var(--ink);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+body.focus #fbar .qchip i{width:9px;height:9px;border-radius:50%;background:#C83737;flex:none}
+body.focus #fbar .qchip.layer.back i{background:#4D7FC4}
+body.focus #fbar .qchip.eraser i{border-radius:2px;background:transparent;border:1.5px solid var(--ink);transform:rotate(45deg);width:8px;height:8px}
+body.focus #fbar .qchip.tool i{display:none}
+#qmenu{position:absolute;right:0;top:calc(64px + env(safe-area-inset-top));z-index:40;width:236px;max-height:calc(100% - 24px);overflow-y:auto;background:rgba(247,247,245,.97);border:1px solid var(--ink);border-right:0;box-shadow:-8px 0 28px rgba(20,20,20,.16);padding:4px 0 6px;font-family:var(--font-sans,system-ui);transition:transform .2s cubic-bezier(.165,.84,.44,1),opacity .2s cubic-bezier(.165,.84,.44,1);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);padding-right:env(safe-area-inset-right)}
+#qmenu.pre,#qmenu.out{transform:translateX(calc(100% + 12px));opacity:.6}
+#qmenu.pre{transition:none}
+#qmenu.out{pointer-events:none}
+#qmenu .qh{display:flex;align-items:center;justify-content:space-between;padding:4px 6px 4px 14px;font-family:var(--font-mono);font-size:10.5px;letter-spacing:.1em;color:var(--ink-2);border-bottom:1px solid var(--hair)}
+#qmenu .qh .qx{min-width:40px;min-height:40px;border:0;background:transparent;font-size:14px}
+#qmenu button:not(.qx){display:grid;grid-template-columns:26px 1fr;grid-template-rows:auto auto;column-gap:8px;align-items:center;width:100%;min-height:50px;padding:5px 14px;border:0;border-bottom:1px solid rgba(20,20,20,.06);background:transparent;text-align:left;touch-action:manipulation}
+#qmenu button i{grid-row:1/3;font-style:normal;font-size:16px;text-align:center;color:var(--ink)}
+#qmenu button b{font-weight:600;font-size:14px;color:var(--ink)}
+#qmenu button small{font-family:var(--font-mono);font-size:10.5px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#qmenu button small:empty{display:none}
+#qmenu button.on{background:var(--ink)}
+#qmenu button.on i,#qmenu button.on b,#qmenu button.on small{color:var(--paper)}
+#qmenu button:active{transform:scale(.97)}
+@media (hover:hover) and (pointer:fine){#qmenu button:not(.on):not(.qx):hover{background:rgba(20,20,20,.05)}}
+#qhelp{position:absolute;right:calc(14px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));z-index:6;width:36px;height:36px;min-width:36px;min-height:36px;padding:0;border-radius:50%;border:1px solid var(--ink);background:var(--paper);font-family:var(--font-mono);font-size:15px;line-height:1;touch-action:manipulation}
+body.hasdoc #qhelp{display:none}
+body.focus.show-help #manual-wrap{right:calc(14px + env(safe-area-inset-right));bottom:calc(58px + env(safe-area-inset-bottom))}
+body.hasdoc.show-help #manual-wrap{bottom:calc(var(--edh,60px) + 10px)}
+aside .fsmall{display:flex;gap:6px}
+aside .fsmall button{min-height:30px!important;padding:0 12px;font-size:11.5px;flex:none;width:auto}
+#opgrid.inpanel{border-top:1px solid var(--hair);margin-top:6px;padding:6px 2px 2px}
+#opgrid.inpanel .lbl{font-family:var(--font-mono);font-size:10px;letter-spacing:.1em}
+#toolsec .qtools{display:grid;grid-template-columns:repeat(2,1fr);gap:5px;margin-top:5px}
+#toolsec .qtools button{min-height:40px;font-size:12.5px;line-height:1.2;padding:2px 6px;white-space:normal}
+#toolsec .qmeas{display:grid;grid-template-columns:repeat(2,1fr);gap:5px}
+#toolsec .qmeas button{min-height:40px;font-size:12.5px}
+#toolsec .qmeas #mout{grid-column:1/3}
+#v3d .v3dexit{position:absolute;left:calc(12px + env(safe-area-inset-left));top:calc(12px + env(safe-area-inset-top));z-index:2;min-height:44px;padding:0 16px;border:1px solid var(--ink);background:var(--paper);color:var(--ink);font-family:var(--font-sans);font-size:14px;font-weight:600;border-radius:22px;touch-action:manipulation}
+#v3d .v3dinfo{left:calc(130px + env(safe-area-inset-left))}
+@media (prefers-reduced-motion:reduce){#qmenu{transition:none!important}}
 </style>
 </head>
 <body>
@@ -9461,7 +9509,7 @@ KV.unzip = async function (buf, wanted) {
     }
     function f3(v) { return (Math.round(v * 1000) / 1000).toString(); }
     function fpRows(fp) {
-      var rows = [['참조', fp.ref || '—'], ['값', fp.value || '—'], ['풋프린트', fp.lib], ['면', fp.layer === 'B.Cu' ? '뒷면 (B.Cu)' : '앞면 (' + fp.layer + ')'], ['위치', f3(fp.x) + ', ' + f3(fp.y) + ' mm'], ['회전', f3(fp.ang) + '°'], ['패드', String(fp.pads.length)]];
+      var rows = [['참조', fp.ref || '—'], ['값', fp.value || '—'], ['풋프린트', fp.lib], ['면', fp.layer === 'B.Cu' ? '뒷면 (B.Cu)' : '앞면 (' + fp.layer + ')'], ['위치', '(' + f3(fp.x) + ', ' + f3(fp.y) + ') mm'], ['회전', f3(fp.ang) + '°'], ['패드', String(fp.pads.length)]];
       if (fp.sheet) rows.push(['시트', fp.sheet]);
       for (var k = 0; k < fp.props.length && k < 6; k++) rows.push(fp.props[k]);
       return rows;
@@ -9476,10 +9524,10 @@ KV.unzip = async function (buf, wanted) {
         var rows = [['풋프린트', P.fp.ref + (P.fp.value ? ' (' + P.fp.value + ')' : '')], ['패드', P.num || '—'], ['네트', P.net ? KV.plainText(P.net) : '연결 없음'], ['모양', P.shape + ' ' + f3(P.w) + ' × ' + f3(P.h) + ' mm'], ['종류', P.kind], ['레이어', P.layers.filter(function (l) { return /\.Cu$/.test(l); }).join(', ') || P.layers.join(', ')]];
         if (P.dw) rows.push(['드릴', P.dw === P.dh ? f3(P.dw) + ' mm' : f3(P.dw) + ' × ' + f3(P.dh) + ' mm']);
         if (P.fn) rows.push(['핀 기능', P.fn]);
-        rows.push(['위치', f3(P.x) + ', ' + f3(P.y) + ' mm']);
+        rows.push(['위치', '(' + f3(P.x) + ', ' + f3(P.y) + ') mm']);
         return { title: '패드 ' + P.fp.ref + '.' + P.num, rows: rows.concat(netRows(P.net)), bbox: [P.x - m, P.y - m, P.x + m, P.y + m], net: P.net || null };
       }
-      if (layerVisible(VIA)) for (i = 0; i < vias.length; i++) { v = vias[i]; if (Math.hypot(wx - v.x, wy - v.y) <= v.size / 2 + tol * 0.5) return { title: '비아', rows: [['네트', v.net ? KV.plainText(v.net) : '연결 없음'], ['지름', f3(v.size) + ' mm'], ['드릴', f3(v.drill) + ' mm'], ['레이어', v.layers.join(' – ')], ['위치', f3(v.x) + ', ' + f3(v.y) + ' mm']].concat(netRows(v.net)), bbox: [v.x - v.size / 2, v.y - v.size / 2, v.x + v.size / 2, v.y + v.size / 2], net: v.net || null }; }
+      if (layerVisible(VIA)) for (i = 0; i < vias.length; i++) { v = vias[i]; if (Math.hypot(wx - v.x, wy - v.y) <= v.size / 2 + tol * 0.5) return { title: '비아', rows: [['네트', v.net ? KV.plainText(v.net) : '연결 없음'], ['지름', f3(v.size) + ' mm'], ['드릴', f3(v.drill) + ' mm'], ['레이어', v.layers.join(' – ')], ['위치', '(' + f3(v.x) + ', ' + f3(v.y) + ') mm']].concat(netRows(v.net)), bbox: [v.x - v.size / 2, v.y - v.size / 2, v.x + v.size / 2, v.y + v.size / 2], net: v.net || null }; }
       var ord = order(false), bd = Infinity, bs = null, br = -1;
       for (i = 0; i < segs.length; i++) { s = segs[i]; if (!layerVisible(s.layer)) continue; var d = segDist(wx, wy, s.x1, s.y1, s.x2, s.y2) - s.w / 2; if (d <= tol) { var r = ord.indexOf(byName[s.layer]); if (r > br || (r === br && d < bd)) { br = r; bd = d; bs = s; } } }
       for (i = 0; i < arcs.length; i++) { var ar = arcs[i]; if (!layerVisible(ar.layer)) continue; for (var k = 1; k < ar.pts.length; k++) { var d2 = segDist(wx, wy, ar.pts[k - 1][0], ar.pts[k - 1][1], ar.pts[k][0], ar.pts[k][1]) - ar.w / 2; if (d2 <= tol) { var r2 = ord.indexOf(byName[ar.layer]); if (r2 > br || (r2 === br && d2 < bd)) { br = r2; bd = d2; bs = { x1: ar.s[0], y1: ar.s[1], x2: ar.e[0], y2: ar.e[1], w: ar.w, layer: ar.layer, net: ar.net, arc: true }; } } } }
@@ -24905,6 +24953,9 @@ if (!KV.worker) {
       }).catch(function (e) { msg.textContent = e.message; msg.classList.remove('hidden'); });
     }, 'PNG로 내려받기');
     var bc = b('닫기', close); bc.className = 'v3dclose';
+    // a plain way out where the eye looks first (top left), besides 닫기 at the end of the bar
+    var bx = document.createElement('button'); bx.type = 'button'; bx.className = 'v3dexit'; bx.textContent = '✕ 나가기'; bx.title = '3D 보기 닫기 (Esc)'; bx.setAttribute('aria-label', '3D 보기 닫기');
+    bx.onclick = close; box.appendChild(bx);
     window.addEventListener('keydown', onKey);
     window.addEventListener('resize', onResize);
     var loaded = { models: {}, failed: {} };
@@ -25242,7 +25293,9 @@ if (!KV.worker) {
 
   // ---------- view ----------
   function view() {
-    var d = S.cur, k = keyOf(d), v = S.views[k];
+    var d = S.cur;
+    if (!d) { var v0 = S.views[''] || (S.views[''] = { scale: 1, ox: 0, oy: 0, flip: false }); v0.dpr = S.dpr; v0.w = S.cw; v0.h = S.ch; return v0; } // nothing open yet (a touch before a file)
+    var k = keyOf(d), v = S.views[k];
     if (!v) { v = S.views[k] = { scale: 1, ox: 0, oy: 0, flip: false }; fitView(v, fitBox(d)); }
     v.dpr = S.dpr; v.w = S.cw; v.h = S.ch;
     return v;
@@ -25250,7 +25303,7 @@ if (!KV.worker) {
   function fitView(v, bb, fill) {
     var w = Math.max(bb[2] - bb[0], 1e-3), h = Math.max(bb[3] - bb[1], 1e-3), a = freeArea();
     var cw = Math.max(a[2] - a[0], 50), ch = Math.max(a[3] - a[1], 50);
-    v.scale = clampScale(Math.min(cw / w, ch / h) * (fill || 0.88));
+    v.scale = clampScale(Math.min(cw / w, ch / h) * (fill || 0.94));
     var cx = (bb[0] + bb[2]) / 2, cy = (bb[1] + bb[3]) / 2, mx = a[0] + cw / 2, my = a[1] + ch / 2;
     v.ox = v.flip ? mx + cx * v.scale : mx - cx * v.scale;
     v.oy = my - cy * v.scale;
@@ -25698,7 +25751,7 @@ if (!KV.worker) {
   // ---------- pointer ----------
   var ptrs = {}, nptr = 0, drag = null, pinch = null, tipTimer = 0, lastHover = null, tg = null;
   // iPad: once an Apple Pencil is used, the pen edits and fingers only move the view (S.pen.only).
-  // Fingers: two-finger tap = undo, two fingers held still = redo, three-finger tap = chooser (native) or redo.
+  // Fingers: two-finger tap = undo, held = redo, three = via, three twice = top/bottom layer, four = the menu (fingerTap).
   S.pen = { seen: false, only: false, auto: true };
   function fingerOnly(e) { return e.pointerType === 'touch' && S.pen.only; }
   function setPenOnly(on, auto) { S.pen.only = !!on; if (!auto) S.pen.auto = false; var c = $('penonly'); if (c) c.checked = S.pen.only; }
@@ -25716,6 +25769,7 @@ if (!KV.worker) {
     try { cv.setPointerCapture(e.pointerId); } catch (x) { /* not capturable */ }
     var ae = document.activeElement; if (ae && ae !== document.body && ae.blur) ae.blur();   // so the keyboard shortcuts work again after typing in the search box
     if (e.pointerType === 'pen' && !S.pen.seen) { S.pen.seen = true; if (S.pen.auto) setPenOnly(true, true); }
+    if (e.pointerType === 'touch' && drag && drag.editor && drag.pen && nptr >= 1) { sideDown(e); e.preventDefault(); return; }
     if (!ptrs[e.pointerId]) nptr++;
     ptrs[e.pointerId] = p;
     $('tip').style.display = 'none';
@@ -25725,7 +25779,7 @@ if (!KV.worker) {
       if (nptr === tg.max) { var ks = Object.keys(ptrs), sx = 0, sy = 0; ks.forEach(function (k) { sx += ptrs[k][0]; sy += ptrs[k][1]; }); tg.c = [sx / ks.length, sy / ks.length]; }
     } else tg = null;
     if (nptr === 1) {
-      drag = { x0: p[0], y0: p[1], x: p[0], y: p[1], moved: false, button: e.button, finger: fingerOnly(e) };
+      drag = { x0: p[0], y0: p[1], x: p[0], y: p[1], moved: false, button: e.button, finger: fingerOnly(e), pen: e.pointerType !== 'touch' };
       if (KV.EDIT && !S.m.on && !drag.finger && KV.EDIT.down(p, e)) drag.editor = true;
     }
     else if (nptr === 2) { if (drag) { if (drag.editor && KV.EDIT) KV.EDIT.cancelGesture(); drag.editor = false; drag.moved = true; } pinch = pinchState(); }
@@ -25749,6 +25803,7 @@ if (!KV.worker) {
   cv.addEventListener('pointermove', function (e) {
     if (!S.cur) return;
     var p = pos(e), id = e.pointerId;
+    if (side[id]) { if (sg) sg.mv = Math.max(sg.mv, Math.hypot(p[0] - side[id][0], p[1] - side[id][1])); return; }
     if (ptrs[id] && tg && tg.st[id]) {
       var pts = e.getCoalescedEvents ? e.getCoalescedEvents() : null, r0 = cv.getBoundingClientRect(), st = tg.st[id];
       if (pts && pts.length > 1) for (var i = 0; i < pts.length; i++) tg.mv = Math.max(tg.mv, Math.hypot(pts[i].clientX - r0.left - st[0], pts[i].clientY - r0.top - st[1]));
@@ -25782,7 +25837,44 @@ if (!KV.worker) {
     // a hovering Apple Pencil (iPad Pro) shows the same previews as a mouse; the tooltip is left to mouse and pen
     if (e.pointerType !== 'touch') hover(p);
   }
+  // Finger taps. While the pen is drawing, fingers on the screen are counted on their own (side) so a three-finger
+  // tap can drop a via in the middle of a stroke without stopping it.
+  var side = {}, nside = 0, sg = null, tri = { t: 0, timer: 0 };
+  function fingerTap(n, dt, c) {
+    var E = KV.EDIT; if (!E) return;
+    var r = cv.getBoundingClientRect(), x = c[0] + r.left, y = c[1] + r.top;
+    if (n === 2) {
+      if (E.state && E.state.rt && E.state.g) { E.route.undoLeg(); if (KV.toast) KV.toast('↶ 마지막 구간'); return; }
+      if (dt < 450) { E.undo(); if (KV.toast) KV.toast('↶ 되돌리기'); } else { E.redo(); if (KV.toast) KV.toast('↷ 다시 실행'); }
+      return;
+    }
+    if (n === 3) {
+      var now = Date.now();
+      if (tri.timer && now - tri.t < 380) { clearTimeout(tri.timer); tri.timer = 0; if (KV.quick) KV.quick.act('flip'); return; }
+      tri.t = now;
+      // a stroke in progress takes the via at once (the hand is still moving); otherwise wait a moment for a second tap
+      if (E.state && E.state.rt && E.state.g) { if (KV.quick) KV.quick.act('via'); tri.timer = 0; tri.t = 0; return; }
+      tri.timer = setTimeout(function () { tri.timer = 0; if (KV.quick) KV.quick.act('via'); }, 380);
+      return;
+    }
+    if (n >= 4 && KV.openChooser) KV.openChooser(x, y);
+  }
+  KV.fingerTap = fingerTap;
+  function sideDown(e) {
+    if (!side[e.pointerId]) nside++;
+    side[e.pointerId] = pos(e);
+    if (!sg) sg = { t0: Date.now(), max: 0, mv: 0, c: null };
+    sg.max = Math.max(sg.max, nside);
+    if (nside === sg.max) { var sx = 0, sy = 0, k; for (k in side) { sx += side[k][0]; sy += side[k][1]; } sg.c = [sx / nside, sy / nside]; }
+  }
+  function sideEnd(e) {
+    delete side[e.pointerId]; nside--;
+    if (nside > 0) return;
+    var g = sg; sg = null; nside = 0;
+    if (g && g.max >= 2 && g.mv < 20 && Date.now() - g.t0 < 1500) fingerTap(g.max, Date.now() - g.t0, g.c);
+  }
   function endPtr(e) {
+    if (side[e.pointerId]) { sideEnd(e); return; }
     flushMoves();
     if (!ptrs[e.pointerId]) return;
     var p = pos(e);
@@ -25791,17 +25883,13 @@ if (!KV.worker) {
     if (nptr === 0) {
       viewEl.classList.remove('panning');
       var g = tg; tg = null;
-      // finger taps: two fingers = undo, two fingers held still (~0.5 s) = redo, three fingers = the chooser (redo where there is none).
+      // finger taps (fingerTap): two = undo, two held ~0.5 s = redo, three = via, three twice = top/bottom layer, four = the menu.
       // pointercancel counts too: iPadOS may cancel a multi-finger touch it thinks is a system gesture.
       var dt = g ? Date.now() - g.t0 : 1e9;
       if (g && g.max >= 2 && g.mv < 20 && dt < 1500 && KV.EDIT) {
         if (drag && drag.editor) KV.EDIT.cancelGesture();
         drag = null;
-        var gc = g.c || p;
-        if (g.max === 2 && dt < 450) { KV.EDIT.undo(); if (KV.toast) KV.toast('↶ 되돌리기'); }
-        else if (g.max === 2) { KV.EDIT.redo(); if (KV.toast) KV.toast('↷ 다시 실행'); }
-        else if (KV.openChooser) KV.openChooser(gc[0] + cv.getBoundingClientRect().left, gc[1] + cv.getBoundingClientRect().top);
-        else { KV.EDIT.redo(); if (KV.toast) KV.toast('↷ 다시 실행'); }
+        fingerTap(g.max, dt, g.c || p);
         return;
       }
       if (drag && drag.editor) { KV.EDIT.up(p, e); drag = null; return; }
@@ -26319,7 +26407,7 @@ if (!KV.worker) {
       var rows = [['종류', KIND[it.kind] || it.kind]];
       if (it.layers && it.layers.length && it.layers[0] !== '@via') rows.push(['레이어', it.layers.join(' ')]);
       if (it.net) rows.push(['네트', KV.plainText(it.net)]);
-      rows.push(['X', fmt(it.ax) + ' mm'], ['Y', fmt(it.ay) + ' mm']);
+      rows.push(['위치', '(' + fmt(it.ax) + ', ' + fmt(it.ay) + ') mm']);
       if (it.kind === 'footprint' || it.kind === 'symbol') { var at = child(it.node, 'at'); rows.push(['회전', (at && at[3] || 0) + '°']); }
       if (it.w) rows.push(['폭', fmt(it.w) + ' mm']);
       UI.select({ title: it.label, rows: rows, bbox: it.bb, net: it.net || null });
@@ -26351,6 +26439,7 @@ if (!KV.worker) {
     ES.redo = [];
     refreshAll(recs, t);
     status(label + ' — 되돌리기: ↶ 또는 Ctrl+Z');
+    EDIT.editHooks.forEach(function (h) { try { h(label); } catch (err) { console.error(err); } });
     autosaveSoon();
     return res;
   }
@@ -26596,7 +26685,7 @@ if (!KV.worker) {
     if (ES.tool !== t) ES.prevTool = ES.tool;
     ES.tool = t;
     if (t === 'symbol' && !ES.lib) { pickSymbol(); }
-    buildBar(); UI.render();
+    buildBar(); stateChanged(); UI.render();
     var hint = {
       select: '누르면 선택 · 선택한 것을 끌면 이동 · 길게 누르면 메뉴',
       box: '끌어서 범위 선택 (오른쪽으로: 다 들어간 것, 왼쪽으로: 걸친 것) · 누르면 하나씩 더하거나 빼기',
@@ -26641,7 +26730,7 @@ if (!KV.worker) {
     try { s = KV.Router.session(S.cur, routeOpts(e)); info = s.start(w); } catch (err) { console.error(err); status('배선을 시작하지 못함: ' + (err && err.message || err), 'err'); return; }
     if (info && info.ok === false) { try { s.cancel(); } catch (err) { /* */ } status(info.reason || '배선을 시작하지 못함', 'err'); return; }
     ES.rt = { s: s, res: null, info: info, reason: '' };
-    ES.pcb.layer = info.layer;
+    ES.pcb.layer = info.layer; stateChanged();
     status((info.nets ? '차동쌍 ' : '배선 ') + '(' + MODE_KO[ES.pcb.rmode] + ') · ' + (info.net ? '네트 ' + KV.plainText(info.net) : '네트 없음') + ' · ' + info.layer + ' · 폭 ' + fmt(info.width) + (info.nets ? ' · 간격 ' + fmt(info.gap) : '') + ' mm — 누르면 고정, 완료로 끝냄');
     buildBar(); UI.render();
   }
@@ -26684,12 +26773,16 @@ if (!KV.worker) {
   }
   function dPL(p, pts) { var m = Infinity; for (var i = 0; i + 1 < pts.length; i++) m = Math.min(m, dPS(p, pts[i], pts[i + 1])); if (pts.length === 1) m = Math.hypot(p[0] - pts[0][0], p[1] - pts[0][1]); return m; }
   // pull a point onto the nearest 45° direction from a, when the hand was nearly on it (no tiny jogs)
+  // A hand meaning 45° usually draws 30–40° (the wrist flattens the line), so diagonals get a wider catch than
+  // straight lines: otherwise a 33° stroke came out as a long straight run with a short 45° stub ("펴짐").
   function alignTo(a, p, lim, maxDeg) {
     var dx = p[0] - a[0], dy = p[1] - a[1], L = Math.hypot(dx, dy); if (L < 1e-9) return p;
-    var step = ES.pcb.bend === '90' ? Math.PI / 2 : Math.PI / 4, ang = Math.atan2(dy, dx), q = Math.round(ang / step) * step;
-    if (Math.abs(ang - q) > (maxDeg || 14) * Math.PI / 180) return p;
+    var step = ES.pcb.bend === '90' ? Math.PI / 2 : Math.PI / 4, ang = Math.atan2(dy, dx), qi = Math.round(ang / step), q = qi * step;
+    var diag = step < 1 && Math.abs(qi) % 2 === 1, deg = maxDeg || 14;
+    deg = diag ? Math.max(deg, 21) : Math.min(deg, 16);
+    if (Math.abs(ang - q) > deg * Math.PI / 180) return p;
     var ux = Math.cos(q), uy = Math.sin(q), t = dx * ux + dy * uy;
-    if (lim && Math.abs(dx * uy - dy * ux) > lim) return p;
+    if (lim && Math.abs(dx * uy - dy * ux) > lim * (diag ? 2.2 : 1)) return p;
     return [r6(a[0] + ux * t), r6(a[1] + uy * t)];
   }
   function strokeInit(g) {
@@ -26801,11 +26894,13 @@ if (!KV.worker) {
   }
   function routeVia(toLayer) {
     var cu = S.cur.layers.filter(function (L) { return L.cu; }).map(function (L) { return L.name; });
-    if (!ES.rt) { ES.pcb.layer = toLayer || (ES.pcb.layer === cu[0] ? cu[cu.length - 1] : cu[0]); buildBar(); status('배선 층: ' + ES.pcb.layer); return; }
+    if (!ES.rt) { ES.pcb.layer = toLayer || (ES.pcb.layer === cu[0] ? cu[cu.length - 1] : cu[0]); buildBar(); stateChanged(); status('배선 층: ' + ES.pcb.layer); return; }
     var r = ES.rt.s.via(toLayer, ES.pcb.viaType || 'through');
     if (r.ok === false) { status('비아를 놓을 수 없음: ' + (r.reason || ''), 'err'); UI.render(); return; }
     ES.pcb.layer = r.layer || ES.rt.s.state().layer;
-    routeShow(r); buildBar(); status('비아 넣음 · 층 ' + ES.pcb.layer);
+    // a via in the middle of a pen stroke: the stroke carries on from the via on the new layer
+    if (ES.g && ES.g.type === 'route' && ES.g.S) strokeInit(ES.g);
+    routeShow(r); buildBar(); stateChanged(); status('비아 넣음 · 층 ' + ES.pcb.layer);
   }
   var MODE_KO = { walkaround: '돌아가기', shove: '밀기', ignore: '무시' };
   // drag an existing track segment with the select tool (KV.Router.dragTrack)
@@ -27137,7 +27232,7 @@ if (!KV.worker) {
   var EDIT = KV.EDIT = {};
   // the net being routed: the board draws it strong and dims the rest (KiCad's net highlight while routing)
   EDIT.routeNet = function () { var rt = ES.rt; if (!rt || !isPcb()) return null; var n = rt.info && rt.info.net; if (!n) { try { n = rt.s.state().net; } catch (err) { n = null; } } return n || null; };
-  EDIT.barHooks = []; EDIT.menuHooks = [];
+  EDIT.barHooks = []; EDIT.menuHooks = []; EDIT.stateHooks = []; EDIT.editHooks = [];
   EDIT.cancelPress = cancelPress;
   EDIT.cancelGesture = function () { cancelPress(); if (ES.g) { if (ES.g.type === 'tdrag' && ES.g.d) ES.g.d.cancel(); if (ES.g.type === 'xt' && ES.g.def.cancel) ES.g.def.cancel(); ES.g = null; UI.render(); } };
   EDIT.docsRebuilt = function () { ES.idx = null; };
@@ -27156,14 +27251,10 @@ if (!KV.worker) {
   function setEraser(on) {
     ES.eraser = !!on; if (ES.eraser) { cancelDraft(); }
     document.body.classList.toggle('eraser', ES.eraser);
-    var c = document.getElementById('erasechip');
-    if (ES.eraser && !c) {
-      c = document.createElement('button'); c.id = 'erasechip'; c.type = 'button'; c.textContent = '지우개 켜짐 · 끄기';
-      c.onclick = function () { setEraser(false); };
-      (document.getElementById('view') || document.body).appendChild(c);
-    } else if (!ES.eraser && c) c.remove();
-    ES.eraseCur = null; UI.render(); return ES.eraser;
+    ES.eraseCur = null; stateChanged(); UI.render(); return ES.eraser;
   }
+  function stateChanged() { EDIT.stateHooks.forEach(function (h) { try { h(); } catch (err) { console.error(err); } }); }
+  EDIT.stateChanged = stateChanged;
   EDIT.setEraser = setEraser; EDIT.eraser = function () { return !!ES.eraser; };
   EDIT.down = function (p, e) {
     sync();
@@ -27196,8 +27287,36 @@ if (!KV.worker) {
       ES.g = { type: 'move', start: w, sp: p, anchor: [it.ax, it.ay], dx: 0, dy: 0, moved: false, nodes: nodes, att: null, e: e };
       return true;
     }
+    // Tools by intent (pen and mouse; fingers keep moving the view): a stroke that starts on a pad, a via or a
+    // track end lays a track; a drag on anything else moves it; a drag on empty board selects a range; a tap selects.
+    if (EDIT.auto && e.pointerType !== 'touch' && isPcb()) {
+      var ia = intentAt(w, e, it);
+      if (ia === 'route') { ES.g = { type: 'rstroke', sp: p, moved: false, w0: w, e0: e, auto: true }; return true; }
+      if (ia === 'move') { ES.g = { type: 'amove', it: it, start: w, sp: p, moved: false, e: e }; return true; }
+      ES.g = { type: 'box', a: w, b: w, sp: p, moved: false, add: e.shiftKey, auto: true }; return true;
+    }
     return false;
   };
+  // what a pen stroke starting at w means in the select tool: 'route' | 'move' | 'box'
+  function intentAt(w, e, it) {
+    if (KV.Router && !fpEd() && isPcb()) {
+      // pads, vias and track ends (the router's own start points) mean routing, whatever the footprint around them
+      var sn = E.pcb.snap(S.cur, w[0], w[1], tolW(e), null);
+      if (sn && (sn.kind === 'pad' || sn.kind === 'via' || sn.kind === 'end')) return 'route';
+    }
+    if (!it) return 'box';
+    if (KV.Router && !fpEd()) {
+      if (it.kind === 'pad' || it.kind === 'via') return 'route';
+      if (it.kind === 'segment' || it.kind === 'arc') {
+        var sh = it.shapes && it.shapes[0], tl = tolW(e) * 1.5 + (it.w || 0) / 2;
+        if (sh && sh.t === 'seg' && (Math.hypot(w[0] - sh.x1, w[1] - sh.y1) < tl || Math.hypot(w[0] - sh.x2, w[1] - sh.y2) < tl)) return 'route';
+        if (it.kind === 'segment') return 'tdrag';
+      }
+    }
+    return 'move';
+  }
+  EDIT.intentAt = function (w, e) { var it = pickItem(w, tolW(e || {})); return intentAt(w, e || {}, it); };
+  EDIT.auto = true;
   EDIT.move = function (p, e) {
     var g = ES.g; if (!g) return;
     if (g.type === 'erase') {
@@ -27213,6 +27332,12 @@ if (!KV.worker) {
       routeStart(g.w0, g.e0);
       if (!ES.rt) { g.type = 'dead'; return; }
       strokeInit(g);
+    }
+    if (g.type === 'amove') {
+      var ait = g.it, grp = withGroups([ait.node]);
+      setSel(grp);
+      if (intentAt(g.start, g.e, ait) === 'tdrag' && KV.Router) { g.type = 'tdrag'; g.node = ait.node; g.grab = g.start; g.d = null; g.res = null; }
+      else { g.type = 'move'; g.anchor = [ait.ax, ait.ay]; g.dx = 0; g.dy = 0; g.nodes = selNodes(); g.att = null; }
     }
     if (g.type === 'dead') return;
     if (g.type === 'route') { if (!g.ended) strokeMove(g, w, e); return; }
@@ -27293,6 +27418,12 @@ if (!KV.worker) {
     if (dbl && e && e.pointerType !== 'mouse') {
       if (ES.draft || ES.rt) { finishDraft(); return true; }
       if (EDIT.dbl(p, e, true)) return true;
+    }
+    if (ES.tool === 'route' && !ES.rt && !ES.draft && isPcb()) {
+      var tr = pickItem(w, tolW(e));
+      if (tr && (tr.kind === 'segment' || tr.kind === 'arc') && intentAt(w, e || {}, tr) !== 'route') {
+        setTool('select'); setSel([tr.node]); status('배선을 고름 · 끌면 옮김, 길게 누르면 메뉴'); return true;
+      }
     }
     if (ES.tool !== 'select' && ES.tool !== 'box') { drawTap(w, e || {}); return true; }
     var it = pickItem(w, tolW(e));
@@ -31222,7 +31353,7 @@ if (!KV.worker) {
   EDIT.barHooks.push(originBar);
   (function () { // the pointer's place, for Space (KiCad sets the local origin at the cursor)
     var cv = document.getElementById('cv'); if (!cv) return;
-    cv.addEventListener('pointermove', function (e) { var r = cv.getBoundingClientRect(); M.hoverW = KV.s2w(UI.view(), e.clientX - r.left, e.clientY - r.top); });
+    cv.addEventListener('pointermove', function (e) { if (!UI.S.cur) return; var r = cv.getBoundingClientRect(); M.hoverW = KV.s2w(UI.view(), e.clientX - r.left, e.clientY - r.top); });
   })();
   // origin markers (KiCad: a circle with a cross for the grid origin, a cross in a square for the drill origin)
   var prevOverlay = EDIT.overlay;
@@ -31715,18 +31846,9 @@ if (!KV.worker) {
   }
   $('fb-menu').onclick = function () { body.classList.toggle('aside-open'); };
   $('scrim').onclick = function () { body.classList.remove('aside-open'); };
-  // the controls card opens from the drawer
   var aside = document.querySelector('aside');
   var scroll = aside && aside.querySelector('.scroll');
-  if (scroll) {
-    var sec = document.createElement('div'); sec.className = 'sec';
-    var hb = document.createElement('button'); hb.id = 'fb-help'; hb.type = 'button'; hb.textContent = '조작법 보기 · Controls';
-    hb.onclick = function () {
-      var h = body.classList.toggle('show-help'); hb.textContent = h ? '조작법 숨기기 · Controls' : '조작법 보기 · Controls';
-      if (h) { var r = $('manual-reopen'); if (r && !r.classList.contains('hidden')) r.click(); }
-    };
-    sec.appendChild(hb); scroll.appendChild(sec);
-  }
+  // the controls card opens from a small ? on the file screen (quick.js)
   // ---- drawer sections fold; only File and Display start open ----
   var OPEN = { '파일': 1, '표시': 1 };
   var foldSt = {}; try { foldSt = JSON.parse(localStorage.getItem('kv.fold') || '{}') || {}; } catch (e) { foldSt = {}; }
@@ -31760,13 +31882,17 @@ if (!KV.worker) {
   var f = $('file'); if (f) f.addEventListener('change', function () { body.classList.remove('aside-open'); });
 
   // ---- tool bar ----
-  var MAIN = { undo: 1, redo: 1, select: 1, route: 1, via: 1, line: 1, ptext: 1, wire: 1, label: 1, symbol: 1, stext: 1, save: 1, more: 1, opts: 1 };
+  // boards: no mode buttons (the pen's intent picks the tool, quick.js / editui intentAt); undo / redo are at top left.
+  // schematics still pick wire / label / symbol / text from the bar.
+  var MAIN_PCB = { save: 1, more: 1, opts: 1 };
+  var MAIN_SCH = { select: 1, wire: 1, label: 1, symbol: 1, stext: 1, save: 1, more: 1, opts: 1 };
+  function mainSet() { return KV.UI && KV.UI.isPcb && KV.UI.isPcb() ? MAIN_PCB : MAIN_SCH; }
   var SELACT = { rot: 1, flip: 1, miry: 1, mirx: 1, dup: 1, del: 1, prop: 1 };
   var tools = $('edtools'), opts = $('edopts');
   var moreBtn = null, optsBtn = null;
   function tagTools() {
     if (!tools) return;
-    var bs = tools.querySelectorAll('button[data-k]');
+    var bs = tools.querySelectorAll('button[data-k]'), MAIN = mainSet();
     for (var i = 0; i < bs.length; i++) {
       var k = bs[i].getAttribute('data-k');
       bs[i].classList.toggle('xtra', !MAIN[k] && !SELACT[k]);
@@ -31838,6 +31964,308 @@ if (!KV.worker) {
 })();
 }
 
+// ===== quick.js =====
+if (!KV.worker) {
+// Slim iPad layout, round 5 (2026-12-15 night feedback):
+//  - the quick menu (four-finger tap, Pencil squeeze-free 'menu') slides in from the right edge as a plain list and
+//    slides back once something is picked; KV.quick.act() runs the same actions for finger taps and the native shell
+//  - undo / redo sit right of ☰ at top left, with small state chips beside them (active copper layer, eraser, a
+//    one-shot tool) instead of the red eraser button
+//  - the PCB tool bar has no mode buttons: the editor reads the intent of each pen stroke (editui intentAt)
+//  - Tools section: Korean labels only, Measure moved in, sorted by how often each tool is used
+//  - View section hidden for boards (front view only), file buttons small, layer panel without the C211 / 10k
+//    chips and with the opacity sliders, the controls card behind a small ? on the file screen
+(function () {
+  'use strict';
+  var V = window.KiCadViewer; if (!V || !document.getElementById('fbar')) return;
+  var KV = V.KV, UI = KV.UI, EDIT = KV.EDIT, body = document.body;
+  if (!UI || !EDIT) return;
+  var $ = function (id) { return document.getElementById(id); };
+  function isPcb() { return !!(UI.isPcb && UI.isPcb()); }
+  function ES() { return EDIT.state; }
+  function cuLayers() { var d = UI.S.cur; return d && d.layers ? d.layers.filter(function (L) { return L.cu; }).map(function (L) { return L.name; }) : []; }
+  function curLayer() { var s = ES(); return s.rt ? s.rt.s.state().layer : s.pcb.layer; }
+  function curWidth() { var s = ES(); return s.rt ? s.rt.s.state().width : s.pcb.width; }
+  function after() { if (KV.TOOLS && KV.TOOLS.syncSwap) KV.TOOLS.syncSwap(); sync(); UI.render(); }
+  function fmtW(w) { return (Math.round((+w || 0) * 1000) / 1000) + ' mm'; }
+  KV.fmtW = fmtW;
+  function toast(t) { if (KV.toast) KV.toast(t); }
+  // tools picked from the menu or a gesture are used once, then the pen reads intent again
+  var ONCE = { via: 1, ptext: 1, line: 1 };
+  function once(t) { if (EDIT.setEraser && EDIT.eraser()) EDIT.setEraser(false); if (ES().rt || ES().draft) EDIT.finish(); EDIT.setTool(t); ES().once = ES().tool === t && !!ONCE[t]; }
+  EDIT.editHooks.push(function () { var s = ES(); if (s.once && ONCE[s.tool] && !s.draft && !s.rt) { s.once = false; setTimeout(function () { if (ES().tool !== 'select' && !ES().draft) { EDIT.setTool('select'); sync(); } }, 0); } });
+
+  var ACT = {
+    flip: function () {
+      var cu = cuLayers(); if (cu.length < 2) return 'no-layers';
+      var L = curLayer(), to = L === cu[0] ? cu[cu.length - 1] : cu[0];
+      EDIT.route.via(to); after(); toast((ES().rt ? '비아 · ' : '') + '작업 층 ' + curLayer()); return 'layer:' + curLayer();
+    },
+    via: function (to) {
+      var s = ES();
+      if (s.rt) { var n0 = s.rt.s.state().legs; EDIT.route.via(to || null); after(); var ok = s.rt && s.rt.s.state().legs > n0; toast(ok ? '비아 · ' + curLayer() : '여기에는 비아를 놓을 수 없음'); return 'via:' + (ok ? curLayer() : 'none'); }
+      once('via'); after(); toast('비아 놓을 곳을 펜으로 누르기'); return 'tool:' + ES().tool;
+    },
+    width: function (w) { var r = EDIT.route.width(w) ? 'width:' + curWidth() : 'width:none'; after(); return r; },
+    clearance: function (c) { EDIT.route.clearance(c); after(); return 'clearance:' + EDIT.route.clr(); },
+    prev: function () { EDIT.prevTool(); after(); return 'tool:' + ES().tool; },
+    box: function () { if (EDIT.setEraser) EDIT.setEraser(false); if (ES().rt || ES().draft) EDIT.finish(); EDIT.setTool('box'); after(); return 'tool:' + ES().tool; },
+    eraser: function () { var on = EDIT.setEraser(!EDIT.eraser()); after(); return 'eraser:' + (on ? 'on' : 'off'); },
+    line: function () { once('line'); after(); toast('펜으로 점을 찍어 선 그리기 · 두 번 누르면 끝'); return 'tool:' + ES().tool; },
+    text: function () { once('ptext'); after(); toast('글자 놓을 곳을 펜으로 누르기'); return 'tool:' + ES().tool; },
+    measure: function () { var m = $('measure'); if (m) m.click(); return 'measure:' + (UI.S.m && UI.S.m.on ? 'on' : 'off'); },
+    select: function () { if (EDIT.setEraser && EDIT.eraser()) EDIT.setEraser(false); if (ES().rt || ES().draft) EDIT.finish(); EDIT.setTool('select'); after(); return 'tool:' + ES().tool; }
+  };
+  function act(key, arg) { closeMenu(); var f = ACT[key]; if (!f || !UI.S.cur) return 'unknown'; try { return f(arg); } catch (err) { console.error(err); return 'error:' + (err && err.message || err); } }
+  KV.quick = { act: act, ACT: ACT };
+
+  // ---------- the side menu ----------
+  var menu = null, keepY = null;
+  function closeMenu() {
+    if (!menu) return;
+    var m = menu; menu = null;
+    m.id = 'qmenu-out'; m.classList.add('out');
+    setTimeout(function () { m.remove(); }, 200);
+  }
+  function item(box, icon, label, sub, on, fn) {
+    var b = document.createElement('button'); b.type = 'button'; if (on) b.className = 'on';
+    var i = document.createElement('i'); i.textContent = icon;
+    var t = document.createElement('b'); t.textContent = label;
+    var sm = document.createElement('small'); sm.textContent = sub || '';
+    b.appendChild(i); b.appendChild(t); b.appendChild(sm);
+    b.onclick = function (e) { e.stopPropagation(); fn(); };
+    box.appendChild(b); return b;
+  }
+  function build(title, fill) {
+    var m = document.createElement('div'); m.id = 'qmenu'; m.setAttribute('role', 'menu');
+    var h = document.createElement('div'); h.className = 'qh'; h.textContent = title;
+    var x = document.createElement('button'); x.type = 'button'; x.className = 'qx'; x.textContent = '✕'; x.setAttribute('aria-label', '닫기');
+    x.onclick = function (e) { e.stopPropagation(); closeMenu(); };
+    h.appendChild(x); m.appendChild(h);
+    fill(m);
+    return m;
+  }
+  function show(m, y) {
+    var old = menu; if (old) old.remove();
+    menu = m; (($('view')) || body).appendChild(m);
+    var H = ($('view') || body).clientHeight || window.innerHeight, h = m.offsetHeight || 0;
+    if (y != null && h) { var top = Math.max(8, Math.min(H - h - 8, y - h / 2)); m.style.top = top + 'px'; m.style.bottom = 'auto'; }
+    m.classList.add('pre'); void m.offsetWidth;
+    requestAnimationFrame(function () { m.classList.remove('pre'); });
+  }
+  function mainMenu(y) {
+    var s = ES(), rt = !!s.rt, cu = cuLayers(), L = curLayer(), other = L === cu[0] ? cu[cu.length - 1] : cu[0];
+    var m = build(rt ? '배선 중 · ' + L : '빠른 메뉴', function (m) {
+      item(m, '⇅', '앞·뒤 층', rt ? '비아 넣고 ' + other : L + ' → ' + other, false, function () { act('flip'); });
+      item(m, '◎', '비아', rt ? (cu.length > 2 ? '어느 층까지' : '여기에 넣기') : '한 번 놓기', s.tool === 'via', function () {
+        if (rt && cu.length > 2) { sub('비아 → 층', cu.filter(function (n) { return n !== L; }).map(function (n) { return ['◎', n, '', false, function () { act('via', n); }]; })); return; }
+        act('via');
+      });
+      item(m, '━', '배선 두께', fmtW(curWidth()), false, function () {
+        var cw = curWidth();
+        sub('배선 두께', EDIT.route.widths().map(function (w) { return ['━', fmtW(w), '', Math.abs(w - cw) < 1e-6, function () { act('width', w); }]; }));
+      });
+      var cc = EDIT.route.clr();
+      item(m, '↔', '배선 간격', cc === 'rules' ? '보드 규칙' : fmtW(cc), false, function () {
+        sub('배선 간격', EDIT.route.clearances().map(function (c) { return ['↔', c === 'rules' ? '보드 규칙' : fmtW(c), '', c === cc, function () { act('clearance', c); }]; }));
+      });
+      item(m, '⬚', '범위 선택', '펜으로 끌어서', s.tool === 'box', function () { act('box'); });
+      item(m, '⌫', '지우개', EDIT.eraser() ? '켜짐 · 누르면 끔' : '펜으로 문질러 지우기', EDIT.eraser(), function () { act('eraser'); });
+      item(m, '╱', '선', '점을 찍어 그리기', s.tool === 'line', function () { act('line'); });
+      item(m, 'T', '글자', '놓을 곳 누르기', s.tool === 'ptext', function () { act('text'); });
+      item(m, '⟷', '거리 재기', '두 점', !!(UI.S.m && UI.S.m.on), function () { act('measure'); });
+    });
+    show(m, y);
+  }
+  function schMenu(y) {
+    var bar = $('edtools'), list = bar ? Array.prototype.filter.call(bar.querySelectorAll('button[data-k]'), function (b) {
+      var k = b.getAttribute('data-k'); return !/^(undo|redo|more|opts|save|rot|flip|miry|mirx|dup|del|prop)$/.test(k) && b.offsetParent !== undefined;
+    }).slice(0, 10) : [];
+    var m = build('빠른 메뉴', function (m) {
+      list.forEach(function (b) { item(m, '·', plain(b.textContent), '', b.classList.contains('on'), function () { closeMenu(); b.click(); sync(); }); });
+    });
+    show(m, y);
+  }
+  function sub(title, items) {
+    var y = keepY;
+    var m = build(title, function (m) {
+      items.forEach(function (it) { item(m, it[0], it[1], it[2], it[3], it[4]); });
+      item(m, '←', '뒤로', '', false, function () { openMenu(null, y); });
+    });
+    m.classList.add('sub'); show(m, y);
+  }
+  function openMenu(x, y) {
+    if (!UI.S.cur) return 'chooser:none';
+    keepY = y;
+    var r = ($('view') || body).getBoundingClientRect(), yy = y == null ? null : y - (r.top || 0);
+    keepY = yy;
+    if (isPcb() && EDIT.route && EDIT.route.widths) mainMenu(yy); else schMenu(yy);
+    return 'chooser:' + menu.querySelectorAll('button:not(.qx)').length;
+  }
+  function toggleMenu(x, y) { if (menu) { closeMenu(); return 'chooser:closed'; } return openMenu(x, y); }
+  KV.openChooser = toggleMenu;
+  KV.closeChooser = closeMenu;
+  KV.quickItems = function () { return menu ? Array.prototype.map.call(menu.querySelectorAll('button:not(.qx) b'), function (b) { return b.textContent; }) : null; };
+  // a touch anywhere outside closes the side menu and the long-press menu (the touch still moves the view)
+  document.addEventListener('pointerdown', function (e) {
+    if (menu && !menu.contains(e.target)) closeMenu();
+    var em = $('edmenu'); if (em && !em.contains(e.target)) em.remove();
+  }, true);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && menu) closeMenu(); });
+
+  // ---------- top left: ☰ ↶ ↷ and state chips ----------
+  var fbar = $('fbar');
+  function tb(id, txt, title, fn) {
+    var b = document.createElement('button'); b.type = 'button'; b.id = id; b.textContent = txt; b.title = title; b.setAttribute('aria-label', title);
+    b.onclick = fn; fbar.appendChild(b); return b;
+  }
+  var bU = tb('fb-undo', '↶', '되돌리기', function () { EDIT.undo(); sync(); });
+  var bR = tb('fb-redo', '↷', '다시 하기', function () { EDIT.redo(); sync(); });
+  var chips = document.createElement('div'); chips.id = 'qstate'; fbar.appendChild(chips);
+  function chip(cls, label, title, fn) {
+    var c = document.createElement('button'); c.type = 'button'; c.className = 'qchip ' + cls; c.title = title; c.setAttribute('aria-label', title);
+    c.innerHTML = ''; var d = document.createElement('i'); c.appendChild(d); c.appendChild(document.createTextNode(label));
+    c.onclick = fn; chips.appendChild(c); return c;
+  }
+  var lastSig = '';
+  function sync() {
+    var s = ES(), d = UI.S.cur, pcb = isPcb();
+    body.classList.toggle('pcbdoc', pcb && !!d);
+    body.classList.toggle('hasdoc', !!d);
+    bU.disabled = !(s && s.undo && s.undo.length); bR.disabled = !(s && s.redo && s.redo.length);
+    if (!d || !s) { if (lastSig) { chips.innerHTML = ''; lastSig = ''; } return; }
+    var L = pcb ? curLayer() : '', er = !!(EDIT.eraser && EDIT.eraser()), t = s.tool;
+    var tl = t !== 'select' && !(pcb && t === 'route' && s.rt) ? (EDIT.toolLabel ? EDIT.toolLabel(t) : t) : '';
+    var sig = [L, er, tl, pcb].join('|');
+    if (sig === lastSig) return; lastSig = sig;
+    chips.innerHTML = '';
+    if (pcb && L) {
+      var c = chip('layer' + (/^B\./.test(L) ? ' back' : ''), L, '작업 층 · 누르면 앞·뒤 바꾸기', function () { act('flip'); });
+      c.setAttribute('data-layer', L);
+    }
+    if (er) chip('eraser', '지우개', '지우개 켜짐 · 누르면 끄기', function () { EDIT.setEraser(false); sync(); });
+    if (tl) chip('tool', String(tl).split('·')[0].trim() + ' ✕', '지금 도구 · 누르면 끝내기', function () { act('select'); });
+  }
+  KV.quick.sync = sync;
+  EDIT.stateHooks.push(sync);
+  EDIT.barHooks.push(function () { sync(); });
+  EDIT.editHooks.push(function () { sync(); });
+
+  // ---------- drawer: small file buttons, no View section for boards, no controls button ----------
+  var aside = document.querySelector('aside .scroll');
+  var op = $('open'); if (op) { op.textContent = '열기'; op.parentNode.classList.add('fsmall'); }
+  var cl = $('clear'); if (cl) cl.textContent = '비우기';
+  var fit = $('fit'); if (fit) { var vs = fit.closest('.sec'); if (vs) vs.classList.add('schonly'); }
+  var fbh = $('fb-help'); if (fbh && fbh.parentNode) fbh.parentNode.remove();
+  // the view stays on the front (board as seen from the parts side): a flipped view from an old session goes back
+  setTimeout(function () { var f = $('front'); if (UI.S.cur && UI.view && UI.view().flip && f) f.click(); }, 0);
+
+  // ---------- layer panel: no C211 / 10k chips, opacity sliders here ----------
+  var tx = document.querySelector('#side-panel .tx-chips'); if (tx) tx.remove();
+  var og = $('opgrid'), sp = $('side-panel'), lay = $('layers');
+  if (og && sp && lay) { og.classList.add('inpanel'); sp.insertBefore(og, lay.nextSibling); }
+
+  // ---------- controls: a small ? on the file screen ----------
+  var view = $('view');
+  var qh = document.createElement('button'); qh.type = 'button'; qh.id = 'qhelp'; qh.textContent = '?'; qh.title = '조작법'; qh.setAttribute('aria-label', '조작법 보기');
+  qh.onclick = function () {
+    var h = body.classList.toggle('show-help');
+    if (h) { var r = $('manual-reopen'); if (r && !r.classList.contains('hidden')) r.click(); }
+  };
+  if (view) view.appendChild(qh);
+  var mw = $('manual-close'); if (mw) mw.addEventListener('click', function () { body.classList.remove('show-help'); });
+  var ul = document.querySelector('#manual-panel .ctl-list');
+  if (ul) {
+    var rows = [
+      ['펜으로 패드·비아에서 긋기', '배선'], ['펜으로 누르기', '선택'], ['펜으로 부품 끌기', '옮기기'], ['펜으로 빈 곳 끌기', '범위 선택'],
+      ['펜 두 번 탭', '지우개 켜기·끄기'], ['두 손가락 탭 · 누르고 있기', '되돌리기 · 다시'], ['세 손가락 탭', '비아 (배선 중이면 층 바꿈)'],
+      ['세 손가락 두 번 탭', '앞·뒤 층'], ['네 손가락 탭', '빠른 메뉴 (두께·간격·선·글자…)'], ['길게 누르기', '항목 메뉴'], ['한 손가락 · 두 손가락', '화면 이동 · 확대']
+    ];
+    ul.innerHTML = '';
+    rows.forEach(function (r) {
+      var li = document.createElement('li'); li.className = 'ctl-item';
+      var a = document.createElement('span'); a.className = 'ctl-desc'; a.textContent = r[1];
+      var b = document.createElement('span'); b.className = 'ctl-keys'; var k = document.createElement('kbd'); k.textContent = r[0]; b.appendChild(k);
+      li.appendChild(a); li.appendChild(b); ul.appendChild(li);
+    });
+  }
+
+  // ---------- Tools section: Korean labels, Measure in, most used first ----------
+  var NAME = { 'DRC 검사': '규칙 검사 (DRC)', 'ERC 검사': '전기 규칙 검사 (ERC)', 'BOM (CSV)': '부품 목록 (BOM)', '.equ 연결 · .equ': '.equ 연결', '레이어 수 · Layer count': '층 수' };
+  function plain(t) { t = String(t || '').trim(); if (NAME[t]) return NAME[t]; var i = t.indexOf(' · '); return i > 0 ? t.slice(0, i).trim() : t; }
+  // how often people reach for each (KiCad habits), used until this iPad has its own counts
+  var RANK = ['거리 재기', '3D 보기', '규칙 검사 (DRC)', '구역 채우기', '찾기', '풋프린트 넣기', '정렬', '배열', '배선 정리', '채움 지우기', '눈물방울', '제조 파일',
+    '라이브러리', '층 바꾸기', '비아 스티칭', '풋프린트 갱신', '전기 규칙 검사 (ERC)', '주석 달기', '넷리스트', 'PCB 갱신', '부품 목록 (BOM)', '새 시트'];
+  var use = {}; try { use = JSON.parse(localStorage.getItem('kv.toolUse') || '{}') || {}; } catch (e) { use = {}; }
+  function rank(n) { var i = RANK.indexOf(n); return i < 0 ? 100 : i; }
+  var sorting = false;
+  function tidyTools() {
+    var sec = $('toolsec'); if (!sec || sorting) return;
+    sorting = true;
+    try {
+      var h = sec.querySelector('h2'); if (h && h.textContent !== '도구') h.textContent = '도구';
+      var ms = $('measure'), mc = $('mclear'), mo = $('mout');
+      if (ms && !sec.contains(ms)) {
+        var oldSec = ms.closest('.sec');
+        ms.textContent = '거리 재기'; ms.setAttribute('data-tool', '거리 재기');
+        var wrap = document.createElement('div'); wrap.className = 'qmeas';
+        wrap.appendChild(ms); if (mc) { mc.textContent = '잰 것 지우기'; wrap.appendChild(mc); }
+        if (mo) wrap.appendChild(mo);
+        sec.appendChild(wrap);
+        if (oldSec) oldSec.remove();
+      }
+      var bs = sec.querySelectorAll('button');
+      for (var i = 0; i < bs.length; i++) {
+        var b = bs[i], raw = b.textContent, n = plain(raw);
+        if (b.id === 'measure' || b.id === 'mclear') continue;
+        if (n !== raw) { if (!b.title) b.title = raw; b.textContent = n; }
+        if (!b.kvUse) { b.kvUse = 1; b.addEventListener('click', count); }
+      }
+      // order: buttons (and the measure group) by use, then the usual rank; anything else keeps its place
+      var kids = Array.prototype.filter.call(sec.children, function (c) { return c.tagName !== 'H2'; });
+      var units = [];
+      kids.forEach(function (c) {
+        if (c.classList.contains('qmeas')) { units.push({ el: c, n: '거리 재기' }); return; }
+        if (c.tagName === 'BUTTON') { units.push({ el: c, n: c.textContent }); return; }
+        if (c.querySelector && c.querySelectorAll('button').length) {
+          // a row of buttons: lift each button out so they sort one by one
+          Array.prototype.slice.call(c.querySelectorAll(':scope > button')).forEach(function (b) {
+            // the row's board / schematic only mark goes with each button (tools.js shows and hides by it)
+            ['pcbonly', 'schonly'].forEach(function (k) { if (c.classList.contains(k)) { b.classList.add(k); if (c.classList.contains('hidden')) b.classList.add('hidden'); } });
+            units.push({ el: b, n: b.textContent });
+          });
+          if (!c.querySelector('*:not(button)') && !c.children.length) c.remove();
+          return;
+        }
+        units.push({ el: c, n: null });
+      });
+      var sorted = units.filter(function (u) { return u.n != null; }).sort(function (a, b) {
+        var ua = use[a.n] || 0, ub = use[b.n] || 0; if (ua !== ub) return ub - ua; return rank(a.n) - rank(b.n);
+      });
+      var grid = sec.querySelector(':scope > .qtools'); if (!grid) { grid = document.createElement('div'); grid.className = 'qtools'; sec.appendChild(grid); }
+      sorted.forEach(function (u) { if (u.el.classList && u.el.classList.contains('qmeas')) { if (u.el.parentNode !== sec || u.el.nextSibling !== grid) sec.insertBefore(u.el, grid); } else if (u.el.parentNode !== grid || grid.lastChild !== u.el) grid.appendChild(u.el); });
+      // remove now empty rows
+      Array.prototype.slice.call(sec.children).forEach(function (c) { if (c !== grid && c.tagName === 'DIV' && !c.classList.contains('qmeas') && !c.children.length && !c.textContent.trim()) c.remove(); });
+    } finally { sorting = false; }
+  }
+  function count() { var n = this.textContent; use[n] = (use[n] || 0) + 1; try { localStorage.setItem('kv.toolUse', JSON.stringify(use)); } catch (e) { /* */ } }
+  var ms0 = $('measure'); if (ms0) ms0.addEventListener('click', function () { use['거리 재기'] = (use['거리 재기'] || 0) + 1; try { localStorage.setItem('kv.toolUse', JSON.stringify(use)); } catch (e) { /* */ } });
+  tidyTools();
+  var tsec = $('toolsec');
+  if (window.MutationObserver && tsec) new MutationObserver(function () { if (!sorting) setTimeout(tidyTools, 0); }).observe(tsec, { childList: true, subtree: true, characterData: true });
+  KV.quick.tidyTools = tidyTools;
+
+  // ---------- tool bar labels: Korean only ----------
+  function tidyBar() {
+    var bs = document.querySelectorAll('#edtools button[data-k]');
+    for (var i = 0; i < bs.length; i++) { var t = bs[i].textContent, n = plain(t); if (n !== t) { if (!bs[i].title) bs[i].title = t; bs[i].textContent = n; } }
+  }
+  EDIT.barHooks.push(function () { tidyBar(); });
+  tidyBar();
+  sync();
+})();
+}
+
 // ===== native.js =====
 if (!KV.worker) {
 // ---------- native iPad shell (ios/): Apple Pencil double tap / squeeze, saving through the share sheet, files opened from Files ----------
@@ -31879,7 +32307,7 @@ if (!KV.worker) {
     }
     return aClick.apply(this, arguments);
   };
-  // Apple Pencil: double tap = chooser (layer flip, via, width, previous tool); squeeze (Pencil Pro) = a tool palette where the Pencil is
+  // Apple Pencil: double tap = eraser on/off, 'menu' = the quick menu (quick.js); squeeze (Pencil Pro) = a tool palette where the Pencil is
   window.KV_pencil = function (kind, x, y) {
     if (!EDIT || !UI || !UI.S.cur) return 'no-doc';
     // double tap = eraser on/off (Apple's own default for the Pencil); the chooser is a three-finger tap (or 'menu')
@@ -31901,7 +32329,7 @@ if (!KV.worker) {
     if (pal) { closePalette(); return 'palette:closed'; }
     var bar = document.getElementById('edbar');
     var seen = { undo: 1, redo: 1 }, src = bar ? Array.prototype.filter.call(bar.querySelectorAll('button[data-k]'), function (b) {
-      var k = b.getAttribute('data-k'); if (seen[k] || b.closest('.hidden') || getComputedStyle(b).display === 'none') return false; seen[k] = 1; return true;
+      var k = b.getAttribute('data-k'); if (seen[k] || k === 'more' || k === 'opts' || b.closest('.hidden') || b.disabled || (b.classList.contains('selact') && !EDIT.state.sel.length)) return false; seen[k] = 1; return true;
     }) : [];
     if (!src.length) return 'palette:none';
     pal = document.createElement('div'); pal.id = 'pencil-pal';
@@ -31926,107 +32354,16 @@ if (!KV.worker) {
     pal.style.top = Math.max(8, Math.min(H - h - 8, py - h - 24 > 8 ? py - h - 24 : py + 24)) + 'px';
     return 'palette:' + (pal.children.length - 1);
   }
-  document.addEventListener('pointerdown', function (e) { if (pal && !pal.contains(e.target)) closePalette(); if (ch && !ch.contains(e.target)) closeChooser(); }, true);
-  // ---- double tap: a small chooser where the Pencil is (KiCad's routing hot keys in one place) ----
-  //   앞↔뒤 층: while routing, a via to the other outer layer and carry on there (KiCad V); otherwise the active layer flips
-  //   비아: while routing, a via to the next layer (or a pick of layers on 4+ layer boards); otherwise the via tool
-  //   두께: the board's track widths (board setup list, net classes, common sizes); the route being drawn changes too
-  //   이전 도구: what double tap did before
-  var ch = null;
-  function closeChooser() { if (ch) { ch.remove(); ch = null; } }
-  function cuLayers() { return UI.S.cur && UI.S.cur.layers ? UI.S.cur.layers.filter(function (L) { return L.cu; }).map(function (L) { return L.name; }) : []; }
-  function curLayer() { var ES = EDIT.state; return ES.rt ? ES.rt.s.state().layer : ES.pcb.layer; }
-  function curWidth() { var ES = EDIT.state; return ES.rt ? ES.rt.s.state().width : ES.pcb.width; }
-  function after() { if (KV.TOOLS && KV.TOOLS.syncSwap) KV.TOOLS.syncSwap(); UI.render(); }
-  var ACT = {
-    flip: function () {
-      var cu = cuLayers(); if (cu.length < 2) return 'no-layers';
-      var L = curLayer(), to = L === cu[0] ? cu[cu.length - 1] : cu[0];
-      EDIT.route.via(to); after(); return 'layer:' + curLayer();
-    },
-    via: function (to) {
-      var ES = EDIT.state;
-      if (ES.rt) { var n0 = ES.rt.s.state().legs; EDIT.route.via(to || null); after(); return 'via:' + (ES.rt && ES.rt.s.state().legs > n0 ? curLayer() : 'none'); }
-      EDIT.setTool('via'); after(); return 'tool:' + ES.tool;
-    },
-    width: function (w) { return EDIT.route.width(w) ? 'width:' + curWidth() : 'width:none'; },
-    prev: function () { EDIT.prevTool(); after(); return 'tool:' + EDIT.state.tool; },
-    box: function () { if (EDIT.setEraser) EDIT.setEraser(false); if (EDIT.state.rt || EDIT.state.draft) EDIT.finish && EDIT.finish(); EDIT.setTool('box'); after(); return 'tool:' + EDIT.state.tool; },
-    eraser: function () { return 'eraser:' + (EDIT.setEraser(!EDIT.eraser()) ? 'on' : 'off'); }
-  };
-  window.KV_pencilChoose = function (key, arg) { closeChooser(); var f = ACT[key]; if (!f) return 'unknown'; try { return f(arg); } catch (err) { console.error(err); return 'error:' + (err && err.message || err); } };
-  // radial: the buttons sit on a ring around the Pencil tip, the header is the hub (tap it to close)
-  function place(box, x, y) {
-    document.body.appendChild(box);
-    var bs = box.querySelectorAll('button'), n = bs.length, bw = 78, bh = 54;
-    var R = Math.max(86, Math.ceil(n * (bw + 8) / (2 * Math.PI)));
-    var D = 2 * R + Math.max(bw, bh) + 8, W = window.innerWidth, H = window.innerHeight;
-    var cx = x == null ? W / 2 : x, cy = y == null ? H / 2 : y;
-    cx = Math.max(D / 2 + 4, Math.min(W - D / 2 - 4, cx)); cy = Math.max(D / 2 + 4, Math.min(H - D / 2 - 4, cy));
-    box.style.width = box.style.height = D + 'px';
-    box.style.left = (cx - D / 2) + 'px'; box.style.top = (cy - D / 2) + 'px';
-    for (var i = 0; i < n; i++) {
-      var a = -Math.PI / 2 + i * 2 * Math.PI / n;
-      bs[i].style.left = (D / 2 + R * Math.cos(a) - bw / 2) + 'px';
-      bs[i].style.top = (D / 2 + R * Math.sin(a) - bh / 2) + 'px';
-      bs[i].style.setProperty('--hx', (-R * Math.cos(a) * 0.35) + 'px'); bs[i].style.setProperty('--hy', (-R * Math.sin(a) * 0.35) + 'px');
-    }
-    // buttons come out of the hub (the Pencil tip): from 35% of the way in, scale .9, faded
-    box.classList.add('pre'); void box.offsetWidth; requestAnimationFrame(function () { box.classList.remove('pre'); });
-    var ring = box.querySelector('.ring'); if (ring) { ring.style.width = ring.style.height = 2 * R + 'px'; ring.style.left = ring.style.top = (D / 2 - R) + 'px'; }
-  }
-  function btn(box, label, sub, on, fn) {
-    var b = document.createElement('button'); b.type = 'button'; if (on) b.className = 'on';
-    var bb = document.createElement('b'), sm = document.createElement('small'); bb.textContent = label; sm.textContent = sub || '';
-    b.appendChild(bb); b.appendChild(sm);
-    b.onclick = function (e) { e.stopPropagation(); fn(); };
-    box.appendChild(b); return b;
-  }
-  function head(box, t) {
-    var r = document.createElement('i'); r.className = 'ring'; box.appendChild(r);
-    var d = document.createElement('div'); d.className = 'pt'; d.textContent = t; d.onclick = function (e) { e.stopPropagation(); closeChooser(); }; box.appendChild(d);
-  }
+  document.addEventListener('pointerdown', function (e) { if (pal && !pal.contains(e.target)) closePalette(); }, true);
+  // ---- the quick menu (four-finger tap or 'menu'): the side list from quick.js; the same actions by name ----
+  function closeChooser() { if (KV.closeChooser) KV.closeChooser(); }
   function toggleChooser(x, y) {
-    if (ch) { closeChooser(); return 'chooser:closed'; }
-    if (!UI.isPcb || !UI.isPcb() || !EDIT.route || !EDIT.route.widths) { EDIT.prevTool(); after(); return 'tool:' + EDIT.state.tool; } // schematic: as before
-    var ES = EDIT.state, cu = cuLayers(), L = curLayer(), rt = !!ES.rt, keep = [x, y];
-    ch = document.createElement('div'); ch.id = 'pencil-ch';
-    head(ch, (rt ? '배선 중' : '닫기 ✕') + '\n' + (L || '') + '\n' + KV.fmtW(curWidth()));
-    var other = L === cu[0] ? cu[cu.length - 1] : cu[0];
-    btn(ch, '⇅ 앞↔뒤 층', rt ? '비아 넣고 ' + other : L + ' → ' + other, false, function () { closeChooser(); ACT.flip(); });
-    btn(ch, '◎ 비아', rt ? (cu.length > 2 ? '어느 층까지' : '여기에 넣기') : '비아 도구', ES.tool === 'via', function () {
-      if (rt && cu.length > 2) { sub('비아 → 층', cu.filter(function (n) { return n !== L; }).map(function (n) { return [n, '', false, function () { closeChooser(); ACT.via(n); }]; })); return; }
-      closeChooser(); ACT.via(null);
-    });
-    btn(ch, '━ 두께', KV.fmtW(curWidth()) + (rt ? ' · 지금 배선도' : ''), false, function () {
-      var cw = curWidth();
-      var items = EDIT.route.widths().map(function (w) { return [KV.fmtW(w), '', Math.abs(w - cw) < 1e-6, function () { closeChooser(); ACT.width(w); }]; });
-      if (EDIT.route.clearances) { var cc = EDIT.route.clr(); items.push(['↔ 간격', cc === 'rules' ? '보드 규칙' : KV.fmtW(cc), false, function () {
-        sub('배선 간격 · CLEARANCE', EDIT.route.clearances().map(function (c) { return [c === 'rules' ? '보드 규칙' : KV.fmtW(c), '', c === cc, function () { closeChooser(); EDIT.route.clearance(c); after(); }]; }));
-      }]); }
-      sub('배선 두께 · WIDTH', items);
-    });
-    btn(ch, '↶ 이전 도구', EDIT.toolLabel ? EDIT.toolLabel(ES.prevTool || 'select') : '', false, function () { closeChooser(); ACT.prev(); });
-    btn(ch, '⬚ 범위 선택', '펜으로 끌어서', ES.tool === 'box', function () { closeChooser(); ACT.box(); });
-    btn(ch, '⌫ 지우개', EDIT.eraser && EDIT.eraser() ? '켜짐 · 끄기' : '펜으로 문질러 지우기', !!(EDIT.eraser && EDIT.eraser()), function () { closeChooser(); ACT.eraser(); });
-    place(ch, x, y);
-    function sub(title, items) {
-      ch.innerHTML = ''; head(ch, title);
-      items.forEach(function (it) { btn(ch, it[0], it[1], it[2], it[3]); });
-      btn(ch, '← 뒤로', '', false, function () { closeChooser(); toggleChooser(keep[0], keep[1]); });
-      ch.classList.add('list'); place(ch, keep[0], keep[1]);
-    }
-    return 'chooser:' + ch.querySelectorAll('button').length;
+    if (!UI.isPcb || !UI.isPcb()) { if (!KV.openChooser) { EDIT.prevTool(); after(); return 'tool:' + EDIT.state.tool; } }
+    return KV.openChooser ? KV.openChooser(x, y) : 'chooser:none';
   }
-  KV.openChooser = function (x, y) { return toggleChooser(x, y); };
-  window.KV_pencilChooserItems = function () { return ch ? Array.prototype.map.call(ch.querySelectorAll('button'), function (b) { return b.textContent; }) : null; };
-  KV.fmtW = function (w) { return (Math.round((+w || 0) * 1000) / 1000) + ' mm'; };
-  css.textContent += '#pencil-ch{position:fixed;z-index:61;pointer-events:none;font-family:var(--font-sans,system-ui)}' +
-    '#pencil-ch .ring{position:absolute;border-radius:50%;border:1px dashed var(--ink-2,#888);background:rgba(247,247,245,.35)}' +
-    '#pencil-ch .pt{position:absolute;left:50%;top:50%;width:76px;height:76px;margin:-38px 0 0 -38px;border-radius:50%;background:var(--ink,#141414);color:var(--paper,#F7F7F5);display:flex;align-items:center;justify-content:center;text-align:center;font-family:var(--font-mono,monospace);font-size:9px;line-height:1.25;letter-spacing:.02em;padding:6px;box-sizing:border-box;pointer-events:auto;box-shadow:0 4px 14px rgba(0,0,0,.25);overflow:hidden;white-space:pre-line}' +
-    '#pencil-ch button{position:absolute;width:78px;height:54px;border-radius:27px;border:1px solid var(--ink,#141414);background:var(--paper,#F7F7F5);padding:2px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;touch-action:manipulation;pointer-events:auto;box-shadow:0 4px 14px rgba(0,0,0,.18);transition:transform .16s cubic-bezier(.23,1,.32,1),opacity .16s cubic-bezier(.23,1,.32,1)}#pencil-ch.pre button{opacity:0;transform:translate(var(--hx,0),var(--hy,0)) scale(.9);transition:none}#pencil-ch button:active{transform:scale(.97)}' +
-    '#pencil-ch button b{font-weight:600;font-size:12.5px;white-space:nowrap}#pencil-ch button small{font-size:9px;color:var(--ink-2,#666);font-family:var(--font-mono,monospace);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:70px}' +
-    '#pencil-ch button.on{background:var(--ink,#141414);color:var(--paper,#F7F7F5)}#pencil-ch button.on small{color:inherit}';
+  function after() { if (KV.TOOLS && KV.TOOLS.syncSwap) KV.TOOLS.syncSwap(); UI.render(); }
+  window.KV_pencilChoose = function (key, arg) { return KV.quick ? KV.quick.act(key, arg) : 'unknown'; };
+  window.KV_pencilChooserItems = function () { return KV.quickItems ? KV.quickItems() : null; };
 
   // ---- barrel roll (Pencil Pro): turning the Pencil turns what is selected, 90° per quarter turn ----
   var rollAcc = 0;
@@ -32069,7 +32406,7 @@ if (!KV.worker) {
 })();
 }
 })();
-if (typeof window !== 'undefined' && typeof document !== 'undefined') { window.KV_BUILD = '303e37d71b80'; if ('serviceWorker' in navigator && location.protocol !== 'file:') { window.addEventListener('load', function () { var had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function (e) { console.warn('offline cache off', e); }); navigator.serviceWorker.addEventListener('controllerchange', function () { if (!had) return; var n = document.createElement('div'); n.id = 'kvupd'; n.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99999;background:#fff;border:1px solid #999;border-radius:8px;padding:8px 12px;font:14px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.15)'; n.textContent = '새 버전 · New version — '; var b = document.createElement('button'); b.textContent = '다시 불러오기 · Reload'; b.style.cssText = 'min-height:36px;margin-left:6px'; b.onclick = function () { location.reload(); }; n.appendChild(b); document.body.appendChild(n); }); }); } }
+if (typeof window !== 'undefined' && typeof document !== 'undefined') { window.KV_BUILD = 'dcdda634a5fd'; if ('serviceWorker' in navigator && location.protocol !== 'file:') { window.addEventListener('load', function () { var had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function (e) { console.warn('offline cache off', e); }); navigator.serviceWorker.addEventListener('controllerchange', function () { if (!had) return; var n = document.createElement('div'); n.id = 'kvupd'; n.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99999;background:#fff;border:1px solid #999;border-radius:8px;padding:8px 12px;font:14px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.15)'; n.textContent = '새 버전 · New version — '; var b = document.createElement('button'); b.textContent = '다시 불러오기 · Reload'; b.style.cssText = 'min-height:36px;margin-left:6px'; b.onclick = function () { location.reload(); }; n.appendChild(b); document.body.appendChild(n); }); }); } }
 
 </script>
 </body>

@@ -12,6 +12,11 @@ final class WebViewController: UIViewController, UIScrollViewDelegate, WKNavigat
     private let penTest = ProcessInfo.processInfo.arguments.contains("-pentest")
     private static let paper = UIColor(red: 0xF7 / 255, green: 0xF7 / 255, blue: 0xF5 / 255, alpha: 1)
 
+    // the drawing takes the whole screen: no clock / battery bar, no home-indicator margin left empty
+    override var prefersStatusBarHidden: Bool { true }
+    override var prefersHomeIndicatorAutoHidden: Bool { true }
+    override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { [.bottom] }
+
     override func loadView() {
         let cfg = WKWebViewConfiguration()
         let webRoot = Bundle.main.resourceURL!.appendingPathComponent("Web")
@@ -44,9 +49,9 @@ final class WebViewController: UIViewController, UIScrollViewDelegate, WKNavigat
         root.addSubview(wv)
         wv.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
-            wv.leadingAnchor.constraint(equalTo: root.safeAreaLayoutGuide.leadingAnchor),
-            wv.trailingAnchor.constraint(equalTo: root.safeAreaLayoutGuide.trailingAnchor),
-            wv.topAnchor.constraint(equalTo: root.safeAreaLayoutGuide.topAnchor),
+            wv.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+            wv.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            wv.topAnchor.constraint(equalTo: root.topAnchor),
             wv.bottomAnchor.constraint(equalTo: root.bottomAnchor),
         ])
         let pencil = UIPencilInteraction()
@@ -289,7 +294,7 @@ final class WebViewController: UIViewController, UIScrollViewDelegate, WKNavigat
             report["pageZoom"] = Double(sv.zoomScale)
             report["pinchOff"] = !(sv.pinchGestureRecognizer?.isEnabled ?? false)
             // the native Pencil path: the same call a double tap makes
-            // the native Pencil path: a double tap switches the eraser on, a second one off; the round menu (three finger tap)
+            // the native Pencil path: a double tap switches the eraser on, a second one off; the side quick menu (four finger tap)
             self.pencil("tap") { tapResult in
                 report["pencilTap"] = tapResult
                 self.pencil("tap") { t2 in

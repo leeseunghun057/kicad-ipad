@@ -8,7 +8,7 @@ checks = [
     ("library index served", isinstance(r.get("libindex"), int) and r["libindex"] > 1000),
     ("file opened through the app", r.get("doc") == "pcb"),
     ("Pencil double tap -> eraser on, again -> off", r.get("pencilTap") == "eraser:on" and r.get("pencilTap2") == "eraser:off"),
-    ("three finger menu -> round chooser (layer, via, width, previous tool, range select, eraser)", r.get("menu") == "chooser:6"),
+    ("four finger menu -> side quick menu (9 items)", r.get("menu") == "chooser:9"),
     ("chooser: front/back layer switch", r.get("chooseFlip") == "layer:B.Cu"),
     ("page zoom off (pinch is the drawing's)", "user-scalable=no" in str(r.get("viewport", "")) and r.get("pinchOff") is True and float(r.get("pageZoom", 9)) <= 1.01),
     ("slim layout on by default", r.get("slim") is True),

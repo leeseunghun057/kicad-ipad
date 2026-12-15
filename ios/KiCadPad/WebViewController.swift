@@ -289,12 +289,19 @@ final class WebViewController: UIViewController, UIScrollViewDelegate, WKNavigat
             report["pageZoom"] = Double(sv.zoomScale)
             report["pinchOff"] = !(sv.pinchGestureRecognizer?.isEnabled ?? false)
             // the native Pencil path: the same call a double tap makes
+            // the native Pencil path: a double tap switches the eraser on, a second one off; the round menu (three finger tap)
             self.pencil("tap") { tapResult in
                 report["pencilTap"] = tapResult
-                // pick 앞↔뒤 층 in the chooser, then open it again so the screenshot shows it
-                self.webView.evaluateJavaScript("window.KV_pencilChoose ? window.KV_pencilChoose('flip') : ''") { v, _ in
-                    report["chooseFlip"] = (v as? String) ?? ""
-                    self.pencil("tap") { _ in }
+                self.pencil("tap") { t2 in
+                    report["pencilTap2"] = t2
+                    self.pencil("menu", at: CGPoint(x: 500, y: 400)) { m in
+                        report["menu"] = m
+                        // pick 앞↔뒤 층 in the menu, then open it again so the screenshot shows it
+                        self.webView.evaluateJavaScript("window.KV_pencilChoose ? window.KV_pencilChoose('flip') : ''") { v, _ in
+                            report["chooseFlip"] = (v as? String) ?? ""
+                            self.pencil("menu", at: CGPoint(x: 500, y: 400)) { _ in }
+                        }
+                    }
                 }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
                     report["saved"] = self.savedInTest

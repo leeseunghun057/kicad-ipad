@@ -77,6 +77,11 @@
     src:url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/packages/pretendard/dist/public/static/Pretendard-SemiBold.woff2') format('woff2');}
   @font-face{font-family:'Pretendard';font-weight:700;font-style:normal;font-display:swap;
     src:url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/packages/pretendard/dist/public/static/Pretendard-Bold.woff2') format('woff2');}
+.opgrid{display:grid;grid-template-columns:1fr;gap:2px;padding:4px 0}
+.opgrid .lbl{font-size:11px;opacity:.7}
+.opgrid label{display:grid;grid-template-columns:34px 1fr 30px;align-items:center;gap:6px;min-height:32px;font-size:12px}
+.opgrid label::after{content:attr(data-v);font-variant-numeric:tabular-nums;font-size:11px;opacity:.7;text-align:right}
+.opgrid input[type=range]{width:100%}
 </style>
 
 <style>
@@ -448,7 +453,17 @@ body.focus #fbar{display:flex;position:absolute;left:8px;top:8px;z-index:6;gap:4
 body.focus #fbar button{min-width:44px;min-height:44px;padding:0 10px;border:1px solid var(--ink);background:rgba(247,247,245,.94);font-size:17px;line-height:1;touch-action:manipulation}
 body.focus #fbar button.on{background:var(--ink);color:var(--paper)}
 body.focus #status{left:50%;top:8px;transform:translateX(-50%);max-width:min(560px,calc(100% - 260px));transition:opacity .25s cubic-bezier(.23,1,.32,1);font-variant-numeric:tabular-nums}
-body.focus #status.quiet{opacity:0}
+body.focus #status{display:none!important}
+#kvtoast{position:absolute;left:50%;bottom:calc(var(--edh,60px) + 14px);z-index:7;transform:translate(-50%,6px);opacity:0;pointer-events:none;padding:6px 12px;border-radius:15px;background:rgba(20,20,20,.86);color:#F7F7F5;font-family:var(--font-mono);font-size:11.5px;letter-spacing:.02em;white-space:nowrap;max-width:80vw;overflow:hidden;text-overflow:ellipsis;transition:opacity .18s cubic-bezier(.23,1,.32,1),transform .18s cubic-bezier(.23,1,.32,1)}
+#kvtoast.show{opacity:1;transform:translate(-50%,0)}
+#kvtoast.err{background:rgba(224,65,47,.94)}
+#erasechip{position:absolute;left:62px;top:8px;z-index:6;min-height:44px;padding:0 14px;border:1px solid #E0412F;background:#E0412F;color:#fff;font-size:12.5px;border-radius:22px;touch-action:manipulation}
+body.eraser #cv{cursor:crosshair}
+body.focus #edtools button{min-height:34px;min-width:34px;padding:0 7px;font-size:11.5px}
+body.focus #edtools button[data-k=undo],body.focus #edtools button[data-k=redo]{min-width:34px;font-size:15px}
+body.focus #edtools{padding:1px;gap:1px}
+body.focus #swapbtn{width:44px;height:44px;font-size:17px}
+body.focus #swapbtn small{display:none}
 body.focus #side-wrap{right:8px;top:8px;max-height:calc(100% - var(--edh,86px) - 16px)}
 body.focus #side-panel{max-height:calc(100% - 4px)}
 body.focus #edbar{left:6px;right:6px;bottom:6px;gap:4px}
@@ -544,12 +559,19 @@ body.focus aside .scroll{justify-content:flex-start}
       <label class="chk pcbonly"><input type="checkbox" id="text" checked> 글자</label>
       <label class="chk pcbonly"><input type="checkbox" id="orefs" checked> 부품 번호 (C211 같은 글자)</label>
       <label class="chk pcbonly"><input type="checkbox" id="ovals" checked> 부품 값 (10k 같은 글자)</label>
-      <label class="chk pcbonly"><input type="checkbox" id="padnum" checked> 패드 번호 · 네트 이름 (확대하면 보임)</label>
+      <label class="chk pcbonly"><input type="checkbox" id="padnum" checked> 패드에 네트 이름 (확대하면 보임)</label>
       <label class="chk pcbonly"><input type="checkbox" id="nethl" checked> 고른 네트 강조</label>
       <label class="chk"><input type="checkbox" id="dark"> 어두운 바탕 (끄면 종이 도면)</label>
       <label class="chk"><input type="checkbox" id="penonly"> 펜으로만 편집 (손가락은 이동·확대)</label>
-      <label class="chk pcbonly"><span class="lbl">구리 불투명도</span>
-        <input id="opacity" type="range" min="0.15" max="1" step="0.05" value="1" aria-label="구리 불투명도"></label>
+      <div class="opgrid pcbonly" id="opgrid">
+        <span class="lbl">불투명도</span>
+        <label><span>배선</span><input data-op="track" type="range" min="0" max="1" step="0.05" value="1" aria-label="배선 불투명도"></label>
+        <label><span>비아</span><input data-op="via" type="range" min="0" max="1" step="0.05" value="1" aria-label="비아 불투명도"></label>
+        <label><span>패드</span><input data-op="pad" type="range" min="0" max="1" step="0.05" value="1" aria-label="패드 불투명도"></label>
+        <label><span>존</span><input data-op="zone" type="range" min="0" max="1" step="0.05" value="1" aria-label="존 불투명도"></label>
+        <label><span>기타</span><input data-op="other" type="range" min="0" max="1" step="0.05" value="1" aria-label="실크·기타 층 불투명도"></label>
+        <input id="opacity" type="range" min="0.15" max="1" step="0.05" value="1" hidden>
+      </div>
     </div>
 
     <div class="sec">
@@ -9268,6 +9290,38 @@ KV.unzip = async function (buf, wanted) {
       zonesFilled: zones.some(function (z) { for (var k in z.fills) return true; return false; })
     };
 
+    // one net drawn strong on top of whatever is on ctx (the routed net while drawing a track: an overlay, so starting a
+    // route does not redraw the whole board). Uses the layer scratch canvas so holes stay open.
+    doc.drawNet = function (ctx, view, net, o) {
+      o = o || {};
+      if (!net) return;
+      if (!hl || hl.net !== net) hl = buildHl(net);
+      var W = ctx.canvas.width, H = ctx.canvas.height, minW = 1 / view.scale, dark = o.dark !== false, ord = order(view.flip), i, L;
+      // drawn once into its own canvas per view; a frame where only the pen moved just copies it
+      if (!doc._nid) doc._nid = (KV._netDocN = (KV._netDocN || 0) + 1);
+      var key = [doc._nid, net, view.ox, view.oy, view.scale, view.flip, W, H, dark, o.zones, layers.map(function (q) { return q.visible ? 1 : 0; }).join('')].join('|');
+      var nc = KV._netCv; // one canvas shared by all boards (a canvas per edit would pile up on iOS)
+      if (nc && nc.key === key) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.drawImage(nc.c, 0, 0); ctx.restore(); return; }
+      if (!nc) nc = KV._netCv = { c: KV.makeCanvas(W, H), key: '' };
+      if (nc.c.width !== W || nc.c.height !== H) { nc.c.width = W; nc.c.height = H; }
+      var out = ctx; ctx = nc.c.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H);
+      var sc = getScratch(W, H), sx = sc.getContext('2d');
+      var dd = view.dpr || 1, c0 = KV.s2w(view, 0, 0), c1 = KV.s2w(view, W / dd, H / dd), vp = [Math.min(c0[0], c1[0]), Math.min(c0[1], c1[1]), Math.max(c0[0], c1[0]), Math.max(c0[1], c1[1])];
+      function fillT(T) { T.each(vp, function (t) { if (t.fill) sx.fill(t.fill); }); }
+      function begin() { sx.setTransform(1, 0, 0, 1, 0, 0); sx.globalAlpha = 1; sx.globalCompositeOperation = 'source-over'; sx.clearRect(0, 0, W, H); KV.applyWorld(sx, view); sx.lineCap = 'round'; sx.lineJoin = 'round'; sx.setLineDash([]); }
+      function punch() { sx.globalCompositeOperation = 'destination-out'; sx.fillStyle = '#000'; fillT(holesAll); sx.globalCompositeOperation = 'source-over'; }
+      function flush() { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.drawImage(sc, 0, 0); ctx.restore(); }
+      for (i = 0; i < ord.length; i++) {
+        L = ord[i]; if (!L.visible) continue;
+        if (L.name === VIA) { if (hl.nv) { begin(); sx.fillStyle = dark ? '#fff' : '#141414'; sx.fill(hl.vias); sx.globalCompositeOperation = 'destination-out'; fillT(viaHoles); flush(); } continue; }
+        var hgx = hl.layers[L.name]; if (!hgx) continue;
+        begin(); sx.fillStyle = sx.strokeStyle = shade(L.color, dark ? 0.45 : -0.3);
+        if (hgx.zfill && o.zones !== false) { sx.globalAlpha = 0.6; sx.fill(hgx.zfill); sx.globalAlpha = 1; }
+        hgx.strokes.forEach(function (p) { sx.lineWidth = Math.max(p.w, 1.5 * minW); sx.stroke(p.path); });
+        sx.fill(hgx.fill); punch(); flush();
+      }
+      nc.key = key; out.save(); out.setTransform(1, 0, 0, 1, 0, 0); out.globalAlpha = 1; out.drawImage(nc.c, 0, 0); out.restore();
+    };
     // opts: {zones, text, padNum, opacity (0..1), net (string|null), highlight: bbox|null}
     doc.render = function (ctx, view, o) {
       o = o || {};
@@ -9275,7 +9329,9 @@ KV.unzip = async function (buf, wanted) {
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
       ctx.clearRect(0, 0, W, H);   // the page behind the canvas is the background
       var dark = o.dark !== false;
-      var sc = getScratch(W, H), scx = sc.getContext('2d'), sx = scx, op = o.opacity === undefined ? 1 : o.opacity, dim = o.net ? 0.28 : 1;
+      var sc = getScratch(W, H), scx = sc.getContext('2d'), sx = scx, op = o.opacity === undefined ? 1 : o.opacity, dim = o.net ? 0.2 : 1;
+      // per element opacity (KiCad's appearance panel): tracks, vias, pads, zones, everything else
+      var eo = o.op || {}, oT = eo.track == null ? 1 : +eo.track, oV = eo.via == null ? 1 : +eo.via, oP = eo.pad == null ? 1 : +eo.pad, oZ = eo.zone == null ? 1 : +eo.zone, oO = eo.other == null ? 1 : +eo.other;
       var dd = view.dpr || 1, c0 = KV.s2w(view, 0, 0), c1 = KV.s2w(view, W / dd, H / dd), vp = [Math.min(c0[0], c1[0]), Math.min(c0[1], c1[1]), Math.max(c0[0], c1[0]), Math.max(c0[1], c1[1])];
       function fillT(T) { T.each(vp, function (t) { if (t.fill) sx.fill(t.fill); }); }
       function strokeT(T) { T.each(vp, function (t) { if (t.fill) sx.stroke(t.fill); }); }
@@ -9299,8 +9355,8 @@ KV.unzip = async function (buf, wanted) {
         L = ord[i]; if (!L.visible) continue;
         if (L.name === VIA) {
           if (!vias.length) continue;
-          if (L.alpha * dim >= 0.999) { sx = ctx; KV.applyWorld(sx, view); sx.fillStyle = L.color; fillT(viaRings); sx.globalCompositeOperation = 'destination-out'; fillT(viaHoles); sx.globalCompositeOperation = 'source-over'; sx = scx; }
-          else { begin(); sx.fillStyle = L.color; fillT(viaRings); sx.globalCompositeOperation = 'destination-out'; fillT(viaHoles); flush(L.alpha * dim); }
+          if (L.alpha * dim * oV >= 0.999) { sx = ctx; KV.applyWorld(sx, view); sx.fillStyle = L.color; fillT(viaRings); sx.globalCompositeOperation = 'destination-out'; fillT(viaHoles); sx.globalCompositeOperation = 'source-over'; sx = scx; }
+          else { begin(); sx.fillStyle = L.color; fillT(viaRings); sx.globalCompositeOperation = 'destination-out'; fillT(viaHoles); flush(L.alpha * dim * oV); }
           continue;
         }
         if (L.name === HOLE) {
@@ -9309,20 +9365,30 @@ KV.unzip = async function (buf, wanted) {
           continue;
         }
         g = G[L.name]; if (!g || !g.n) continue;
-        var la = Math.min(1, L.alpha * (L.cu ? op : 1)) * dim, direct = la >= 0.999 && !L.cu;
+        var la = Math.min(1, L.alpha * (L.cu ? op : oO)) * dim, direct = la >= 0.999 && !L.cu;
+        if (la < 0.01) continue;
+        var split = L.cu && Math.abs(oT - oP) > 0.01;   // tracks and pads at different opacity: two passes
+        var aS = L.cu && !split ? oT : 1;
         if (direct) { sx = ctx; KV.applyWorld(sx, view); sx.lineCap = 'round'; sx.lineJoin = 'round'; sx.setLineDash([]); sx.globalAlpha = 1; } else begin();
         sx.fillStyle = sx.strokeStyle = L.color;
-        if (o.zones !== false) {
-          if (g.zfill) { sx.globalAlpha = 0.5; sx.fill(g.zfill); sx.globalAlpha = 1; }
+        if (o.zones !== false && oZ > 0.01) {
+          if (g.zfill) { sx.globalAlpha = L.cu ? Math.min(1, 0.5 * oZ / Math.max(aS, 0.05)) : 0.5; sx.fill(g.zfill); sx.globalAlpha = 1; }
           if (g.zline) { sx.lineWidth = Math.max(minW, 0.05); sx.setLineDash([6 * minW, 4 * minW]); sx.stroke(g.zline); sx.setLineDash([]); }
         }
         g.T.each(vp, function (t) {
           t.strokes.forEach(function (p) { sx.lineWidth = Math.max(p.w, minW); sx.stroke(p.path); });
-          if (t.fill) sx.fill(t.fill);
+          if (t.fill && !split) sx.fill(t.fill);
         });
+        if (split) {
+          punch(); flush(la * oT); begin(); sx.fillStyle = L.color;
+          g.T.each(vp, function (t) { if (t.fill) sx.fill(t.fill); });
+          punch(); flush(la * oP);
+          if (o.text !== false) { begin(); drawTexts(sx, view, g, L.color, W, H, o); flush(la); }
+          continue;
+        }
         if (L.cu) punch();
         if (o.text !== false) drawTexts(sx, view, g, L.color, W, H, o);
-        if (direct) sx = scx; else flush(la);
+        if (direct) sx = scx; else flush(la * (L.cu ? aS : 1));
       }
       // highlighted net on top
       if (o.net) {
@@ -9331,7 +9397,7 @@ KV.unzip = async function (buf, wanted) {
           L = ord[i]; if (!L.visible) continue;
           if (L.name === VIA) { if (hl.nv) { begin(); sx.fillStyle = dark ? '#fff' : '#141414'; sx.fill(hl.vias); sx.globalCompositeOperation = 'destination-out'; fillT(viaHoles); flush(1); } continue; }
           var hgx = hl.layers[L.name]; if (!hgx) continue;
-          begin(); sx.fillStyle = sx.strokeStyle = shade(L.color, dark ? 0.45 : -0.1);
+          begin(); sx.fillStyle = sx.strokeStyle = shade(L.color, dark ? 0.45 : -0.3);
           if (hgx.zfill && o.zones !== false) { sx.globalAlpha = 0.6; sx.fill(hgx.zfill); sx.globalAlpha = 1; }
           hgx.strokes.forEach(function (p) { sx.lineWidth = Math.max(p.w, 1.5 * minW); sx.stroke(p.path); });
           sx.fill(hgx.fill); punch(); flush(1);
@@ -9346,17 +9412,30 @@ KV.unzip = async function (buf, wanted) {
         ctx.save(); ctx.strokeStyle = dark ? '#fff' : '#141414'; ctx.lineWidth = dark ? 1 : 1.5; ctx.shadowColor = dark ? 'rgba(255,255,255,.8)' : 'rgba(247,247,245,.95)'; ctx.shadowBlur = 8; ctx.strokeRect(x0 + .5, y0 + .5, x1 - x0, y1 - y0); ctx.restore();
       }
     };
+    // '/power/+3V3' -> '+3V3', 'Net-(U1-Pad3)' -> 'U1-3'
+    function shortNet(n) {
+      var m = /^Net-\((.*)\)$/.exec(n); if (m) n = m[1].replace(/-Pad/, '-');
+      var k = n.lastIndexOf('/'); if (k >= 0 && k < n.length - 1) n = n.substring(k + 1);
+      return n.length > 14 ? n.substring(0, 13) + '…' : n;
+    }
     function drawPadNumbers(ctx, view, W, H, dark) {
       var sc = view.scale, d = view.dpr || 1, cw = W / d, ch = H / d, i, P;
       if (sc < 12) return;
       for (i = 0; i < pads.length; i++) {
-        P = pads[i]; var m = Math.min(P.w, P.h) * sc; if (m < 13 || !P.num) continue;
+        P = pads[i]; var m = Math.min(P.w, P.h) * sc; if (m < 9 || !(P.num || P.net)) continue;
         var p = KV.w2s(view, P.x, P.y); if (p[0] < -m || p[1] < -m || p[0] > cw + m || p[1] > ch + m) continue;
         var vis = false, k; for (k = 0; k < P.layers.length; k++) { var L = byName[P.layers[k]]; if (L && L.visible && L.cu) { vis = true; break; } } if (!vis) continue;
-        var big = Math.max(P.w, P.h) * sc, sz = Math.min(m * 0.42, 15), showNet = P.net && big > 46 && m > 20, netT = P.net.length > 18 ? P.net.substring(0, 17) + '…' : P.net;
-        ctx.save(); ctx.shadowColor = dark ? '#000' : 'rgba(247,247,245,.9)'; ctx.shadowBlur = dark ? 3 : 2;
-        KV.drawText(ctx, { text: P.num, x: p[0], y: p[1] - (showNet ? sz * 0.45 : 0), size: sz, color: dark ? '#fff' : '#141414', bold: true });
-        if (showNet) KV.drawText(ctx, { text: KV.plainText(netT), x: p[0], y: p[1] + sz * 0.75, size: Math.min(sz * 0.55, big / (netT.length * 0.7 + 1)), color: dark ? 'rgba(255,255,255,.85)' : 'rgba(20,20,20,.82)' });
+        var big = Math.max(P.w, P.h) * sc;
+        ctx.save(); ctx.shadowColor = dark ? '#000' : 'rgba(247,247,245,.95)'; ctx.shadowBlur = dark ? 3 : 2.5;
+        if (P.net && !/^unconnected-/.test(P.net)) {
+          // the net name along the pad's long side (KiCad draws net names on pads); the pad number only when there is no net
+          var nt = KV.plainText(shortNet(P.net)), c = P.ptf.c, s = P.ptf.s, ax = P.h > P.w ? [-s, c] : [c, s];
+          if (view.flip) ax[0] = -ax[0];
+          var ang = Math.atan2(-ax[1], ax[0]) * 180 / Math.PI; if (ang > 90.5) ang -= 180; else if (ang <= -89.5) ang += 180;
+          var fit = big / (nt.length * 0.68 + 0.6), nsz = Math.min(m * 0.55, 14, fit);
+          if (nsz >= 4.5) KV.drawText(ctx, { text: nt, x: p[0], y: p[1], size: nsz, angle: ang, color: dark ? '#fff' : '#141414', bold: nsz < 9 });
+          else if (P.num) KV.drawText(ctx, { text: P.num, x: p[0], y: p[1], size: Math.min(m * 0.42, 15), color: dark ? '#fff' : '#141414', bold: true });
+        } else if (P.num) KV.drawText(ctx, { text: P.num, x: p[0], y: p[1], size: Math.min(m * 0.42, 15), color: dark ? 'rgba(255,255,255,.75)' : 'rgba(20,20,20,.7)', bold: true });
         ctx.restore();
       }
     }
@@ -19899,6 +19978,16 @@ if (!KV.worker) {
       if (!reached && ok) { ok = false; reason = reason || '막힘 (Blocked)'; }
       S.head = { pts: pts, layer: S.layer, ok: ok, reached: reached, snap: reached ? sn : null, lineMap: lineMap, viaMap: viaMap, partial: !ok && !viol.length && pts.length > 1 && !reached };
       res.partial = S.head.partial;
+      // what is in the way: the items the straight line from the head's tip to the pen would hit (nearest first)
+      if (!reached && S.mode !== 'ignore' && pts.length) {
+        var tipP = pts[pts.length - 1], blk = [];
+        if (viol.length) blk = viol; else blk = W.check([{ a: tipP, b: to, w: S.w, layer: S.layer }], [], S.net);
+        W.reset();
+        var seenB = new Set();
+        res.blockers = blk.filter(function (v) { var k = v.item && (v.item.orig || v.item); if (!k || !k.shape || seenB.has(k)) return false; seenB.add(k); return true; })
+          .map(function (v) { return { shape: v.item.shape, need: v.need || 0, kind: v.item.kind, d: dSegShape(tipP[0], tipP[1], tipP[0], tipP[1], v.item.shape) }; })
+          .sort(function (a, b) { return a.d - b.d; }).slice(0, 3);
+      }
       res.ok = ok; res.reason = reason; res.end = { x: to[0], y: to[1], snapped: sn ? sn.kind : null };
       res.ms = now() - t1;
       return res;
@@ -25132,7 +25221,7 @@ if (!KV.worker) {
     m: { on: false, a: null, b: null, cur: null },
     theme: 'light',       // 'light' = paper drawing (default), 'dark' = KiCad dark colours
     panelW: 316,
-    o: { zones: true, text: true, padNum: true, opacity: 1, netHl: true, refs: true, vals: true },
+    o: { zones: true, text: true, padNum: true, opacity: 1, netHl: true, refs: true, vals: true, op: { track: 1, via: 1, pad: 1, zone: 1, other: 1 } },
     warnings: [], schSearch: null,
     cw: 0, ch: 0, dpr: 1,
     ver: 0, slow: false, snap: null, lastMove: 0, sharpTimer: 0, raf: 0
@@ -25230,7 +25319,7 @@ if (!KV.worker) {
     render();
   }
   function pcbOpts() {
-    return { zones: S.o.zones, text: S.o.text, noRef: S.o.refs === false, noVal: S.o.vals === false, padNum: S.o.padNum, opacity: S.o.opacity, dark: S.theme === 'dark',
+    return { zones: S.o.zones, text: S.o.text, noRef: S.o.refs === false, noVal: S.o.vals === false, padNum: S.o.padNum, opacity: S.o.opacity, op: S.o.op, dark: S.theme === 'dark',
       net: S.o.netHl ? S.net : null, highlight: S.sel ? S.sel.bbox : null };
   }
   // The document is drawn into a cached bitmap (S.base) keyed by everything that changes the drawing. A frame where only
@@ -25240,7 +25329,7 @@ if (!KV.worker) {
   S.stats = { full: 0, fast: 0, nFull: 0, nFast: 0, nBlit: 0 };
   function layerSig(d) { var s = '', L = d.layers || [], i; for (i = 0; i < L.length; i++) s += (L[i].visible ? 1 : 0) + L[i].color; return s; }
   function docSig(d) {
-    if (d.type === 'pcb') { var o = pcbOpts(); return [S.ver, o.zones, o.text, S.o.refs, S.o.vals, o.padNum, o.opacity, o.dark, o.net || '', o.highlight ? o.highlight.join(',') : '', d.theme, layerSig(d)].join('|'); }
+    if (d.type === 'pcb') { var o = pcbOpts(); return [S.ver, o.zones, o.text, S.o.refs, S.o.vals, o.padNum, o.opacity, JSON.stringify(o.op), o.dark, o.net || '', o.highlight ? o.highlight.join(',') : '', d.theme, layerSig(d)].join('|'); }
     return [S.ver, S.theme, S.sel && S.sel.bbox ? S.sel.bbox.join(',') : ''].join('|');
   }
   function baseCanvas() {
@@ -25609,7 +25698,7 @@ if (!KV.worker) {
   // ---------- pointer ----------
   var ptrs = {}, nptr = 0, drag = null, pinch = null, tipTimer = 0, lastHover = null, tg = null;
   // iPad: once an Apple Pencil is used, the pen edits and fingers only move the view (S.pen.only).
-  // Two-finger tap = undo, three-finger tap = redo (as in iPad apps).
+  // Fingers: two-finger tap = undo, two fingers held still = redo, three-finger tap = chooser (native) or redo.
   S.pen = { seen: false, only: false, auto: true };
   function fingerOnly(e) { return e.pointerType === 'touch' && S.pen.only; }
   function setPenOnly(on, auto) { S.pen.only = !!on; if (!auto) S.pen.auto = false; var c = $('penonly'); if (c) c.checked = S.pen.only; }
@@ -25633,6 +25722,7 @@ if (!KV.worker) {
     if (e.pointerType === 'touch') {
       if (nptr === 1 || !tg) tg = { t0: Date.now(), max: 0, mv: 0, st: {} };
       tg.st[e.pointerId] = p; tg.max = Math.max(tg.max, nptr);
+      if (nptr === tg.max) { var ks = Object.keys(ptrs), sx = 0, sy = 0; ks.forEach(function (k) { sx += ptrs[k][0]; sy += ptrs[k][1]; }); tg.c = [sx / ks.length, sy / ks.length]; }
     } else tg = null;
     if (nptr === 1) {
       drag = { x0: p[0], y0: p[1], x: p[0], y: p[1], moved: false, button: e.button, finger: fingerOnly(e) };
@@ -25701,10 +25791,17 @@ if (!KV.worker) {
     if (nptr === 0) {
       viewEl.classList.remove('panning');
       var g = tg; tg = null;
-      if (g && g.max >= 2 && g.mv < 14 && Date.now() - g.t0 < 400 && e.type === 'pointerup' && KV.EDIT) {
+      // finger taps: two fingers = undo, two fingers held still (~0.5 s) = redo, three fingers = the chooser (redo where there is none).
+      // pointercancel counts too: iPadOS may cancel a multi-finger touch it thinks is a system gesture.
+      var dt = g ? Date.now() - g.t0 : 1e9;
+      if (g && g.max >= 2 && g.mv < 20 && dt < 1500 && KV.EDIT) {
         if (drag && drag.editor) KV.EDIT.cancelGesture();
         drag = null;
-        if (g.max === 2) KV.EDIT.undo(); else KV.EDIT.redo();
+        var gc = g.c || p;
+        if (g.max === 2 && dt < 450) { KV.EDIT.undo(); if (KV.toast) KV.toast('↶ 되돌리기'); }
+        else if (g.max === 2) { KV.EDIT.redo(); if (KV.toast) KV.toast('↷ 다시 실행'); }
+        else if (KV.openChooser) KV.openChooser(gc[0] + cv.getBoundingClientRect().left, gc[1] + cv.getBoundingClientRect().top);
+        else { KV.EDIT.redo(); if (KV.toast) KV.toast('↷ 다시 실행'); }
         return;
       }
       if (drag && drag.editor) { KV.EDIT.up(p, e); drag = null; return; }
@@ -25932,6 +26029,16 @@ if (!KV.worker) {
   $('fit2').onclick = fit;
   $('dark').onchange = function () { S.theme = this.checked ? 'dark' : 'light'; syncButtons(); renderLayers(); changed(); };
   $('opacity').oninput = function () { S.o.opacity = +this.value; changed(); };
+  // per element opacity (KiCad appearance panel); remembered on this device
+  (function () {
+    try { var sv = JSON.parse(localStorage.getItem('kv.op') || 'null'); if (sv) Object.keys(S.o.op).forEach(function (k) { if (sv[k] != null && isFinite(sv[k])) S.o.op[k] = Math.max(0, Math.min(1, +sv[k])); }); } catch (err) { /* private mode */ }
+    Array.prototype.forEach.call(document.querySelectorAll('[data-op]'), function (inp) {
+      var k = inp.getAttribute('data-op'), lab = inp.parentNode;
+      function show() { lab.setAttribute('data-v', Math.round(S.o.op[k] * 100) + '%'); }
+      inp.value = S.o.op[k]; show();
+      inp.oninput = function () { S.o.op[k] = +this.value; show(); changed(); try { localStorage.setItem('kv.op', JSON.stringify(S.o.op)); } catch (err) { /* */ } };
+    });
+  })();
   $('zones').onchange = function () { S.o.zones = this.checked; changed(); };
   $('text').onchange = function () { S.o.text = this.checked; changed(); };
   // reference designators (C211 …) and values (10k …) of footprints, each on its own switch (KiCad: Render ▸ References / Values)
@@ -26068,7 +26175,7 @@ if (!KV.worker) {
     tool: 'select', sel: [], idx: null, doc: null,
     undo: [], redo: [],
     g: null, draft: null, cursor: null, press: null, lpFired: false, lastTap: null, lastDbl: 0,
-    pcb: { grid: 0.1, layer: 'F.Cu', width: 0.25, widthSet: false, via: 0.6, drill: 0.3, viaType: 'through', layer2: '', bend: '45', rmode: 'walkaround', dp: false, gLayer: '', gWidth: 0.15, tLayer: '', tSize: 1 },
+    pcb: { grid: 0.1, layer: 'F.Cu', width: 0.25, widthSet: false, clr: 0.127, via: 0.6, drill: 0.3, viaType: 'through', layer2: '', bend: '45', rmode: 'walkaround', dp: false, gLayer: '', gWidth: 0.15, tLayer: '', tSize: 1 },
     rt: null,
     sch: { grid: 1.27, bend: '90' },
     keep: true, lib: null
@@ -26481,6 +26588,7 @@ if (!KV.worker) {
   }
   var XT = {}; // tools added by the editor modes (footprint / symbol editor)
   function setTool(t) {
+    if (ES.eraser) setEraser(false);
     if (!S.cur) return;
     if (!toolFits(t)) t = 'select';
     cancelDraft();
@@ -26516,6 +26624,7 @@ if (!KV.worker) {
   function routeOpts(e) {
     var o = { rules: routeRules(), mode: ES.pcb.rmode, posture: ES.pcb.bend === '90' ? '90' : '45', layer: ES.pcb.layer, snapRadius: e ? tolW(e) * 1.4 : 0.3, maxDetour: 2.2, partialFix: true };
     if (ES.pcb.widthSet) o.width = ES.pcb.width;
+    if (typeof ES.pcb.clr === 'number' && ES.pcb.clr > 0) o.clearance = ES.pcb.clr; // routing clearance (default 0.127 mm; 'rules' = the board's net classes)
     if (ES.pcb.viaSet) { o.viaSize = ES.pcb.via; o.viaDrill = ES.pcb.drill; }
     o.viaType = ES.pcb.viaType || 'through';
     if (ES.pcb.dp) { o.diffPair = true; o.pro = proDru()[0]; } // 차동쌍: sizes from the net class (diff_pair_width / gap)
@@ -26587,12 +26696,56 @@ if (!KV.worker) {
     var st = ES.rt.s.state();
     g.S = { A: st.tip || g.w0, pts: [st.tip || g.w0], tries: 0, n0: st.legs };
   }
+  // Pencil feel: every sample the iPad reports (coalesced, up to 240 Hz) goes into the stroke, the ink under the pen is drawn
+  // at once (the track follows when the router has it), the predicted point shortens the felt lag, and a light 1€ filter
+  // takes the hand's tremble out of the point handed to the router (the stroke's own shape keeps every sample).
+  function penSamples(e, w) {
+    var out = [];
+    try {
+      if (e && e.getCoalescedEvents) {
+        var ce = e.getCoalescedEvents(), r0 = document.getElementById('cv').getBoundingClientRect();
+        for (var i = 0; i < ce.length; i++) out.push(world([ce[i].clientX - r0.left, ce[i].clientY - r0.top]));
+      }
+    } catch (err) { out = []; }
+    if (!out.length || Math.hypot(out[out.length - 1][0] - w[0], out[out.length - 1][1] - w[1]) > 1e-9) out.push(w);
+    return out;
+  }
+  function penPredict(e) {
+    try {
+      if (e && e.getPredictedEvents) {
+        var pe = e.getPredictedEvents(); if (!pe || !pe.length) return null;
+        var r0 = document.getElementById('cv').getBoundingClientRect(), q = pe[pe.length - 1];
+        return world([q.clientX - r0.left, q.clientY - r0.top]);
+      }
+    } catch (err) { /* */ }
+    return null;
+  }
+  // 1€ filter (Casiez et al.): steady when slow, no lag when fast. Units: mm and seconds.
+  function OneEuro(minCut, beta) { this.mc = minCut; this.b = beta; this.x = null; this.dx = [0, 0]; this.t = 0; }
+  OneEuro.prototype.f = function (p, t) {
+    if (!this.x) { this.x = p.slice(); this.t = t; return p; }
+    var dt = Math.max((t - this.t) / 1000, 1 / 240); this.t = t;
+    var al = function (fc) { var r = 2 * Math.PI * fc * dt; return r / (r + 1); }, ad = al(1);
+    var dx = [(p[0] - this.x[0]) / dt, (p[1] - this.x[1]) / dt];
+    this.dx = [this.dx[0] + ad * (dx[0] - this.dx[0]), this.dx[1] + ad * (dx[1] - this.dx[1])];
+    var fc = this.mc + this.b * Math.hypot(this.dx[0], this.dx[1]), a = al(fc);
+    this.x = [this.x[0] + a * (p[0] - this.x[0]), this.x[1] + a * (p[1] - this.x[1])];
+    return this.x.slice();
+  };
   function strokeMove(g, w, e) {
     if (!ES.rt || ES.rt.s.state().done) return;
     if (!g.S) strokeInit(g);
     g.e = e;
     var S = g.S, st = ES.rt.s.state(), wid = st.width || 0.25, tol = tolW(e);
-    S.pts.push(w);
+    var smp = penSamples(e, w);
+    for (var si = 0; si < smp.length; si++) S.pts.push(smp[si]);
+    S.ink = (S.ink || [S.A]).concat(smp); if (S.ink.length > 600) S.ink = S.ink.slice(-600);
+    S.pred = penPredict(e);
+    if (e && e.pointerType === 'pen' && !KV._noF1) {
+      // min cutoff scales with zoom so the filter works the same in screen terms (~0.3 px of tremble at rest)
+      if (!S.f1) S.f1 = new OneEuro(2.0, 0.6 * Math.max(0.02, 1 / Math.max(UI.view().scale, 1)) * 40);
+      w = S.f1.f(w, e.timeStamp || Date.now());
+    }
     if (KV.haptic) { // a tick on the Pencil Pro each time the tip comes onto a pad or track end it would snap to
       var sn0 = pcbSnap(w, e, st.layer), key = sn0.snap ? sn0[0].toFixed(3) + ',' + sn0[1].toFixed(3) : '';
       if (key && key !== S.snapKey) buzz('align', sn0);
@@ -26824,7 +26977,9 @@ if (!KV.worker) {
     var col = dark ? '#4FC3F7' : '#0A6CFF';
     ctx.save();
     // dim everything else (like KiCad's net highlight), so the net being routed and its targets stand out
-    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.fillStyle = dark ? 'rgba(18,18,22,0.55)' : 'rgba(247,247,245,0.62)'; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height); ctx.restore();
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.fillStyle = dark ? 'rgba(18,18,22,0.72)' : 'rgba(247,247,245,0.76)'; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height); ctx.restore();
+    // the routed net itself back on top, full strength (an overlay: the cached board drawing is not redone)
+    if (S.cur.drawNet && tg.net) { try { S.cur.drawNet(ctx, v, tg.net, { dark: dark, zones: S.o.zones }); } catch (err) { console.error(err); } }
     ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineCap = 'round';
     // ratsnest of this net
     ctx.globalAlpha = 0.95; ctx.lineWidth = 1.75; ctx.setLineDash([6, 4]);
@@ -26869,13 +27024,25 @@ if (!KV.worker) {
     buildBar();
     return true;
   }
+  // routing clearance: a fixed value (default 0.127 mm) or 'rules' (the board's net classes and DRC rules); kept on this device
+  var CLRS = [0.1, 0.127, 0.15, 0.2, 0.25, 'rules'];
+  try { var svClr = localStorage.getItem('kv.clr'); if (svClr === 'rules') ES.pcb.clr = 'rules'; else if (svClr && +svClr > 0) ES.pcb.clr = +svClr; } catch (err) { /* private mode */ }
+  function routeClearance(v) {
+    if (v !== 'rules' && !(+v > 0)) return false;
+    ES.pcb.clr = v === 'rules' ? 'rules' : +v;
+    try { localStorage.setItem('kv.clr', String(ES.pcb.clr)); } catch (err) { /* */ }
+    status(ES.pcb.clr === 'rules' ? '간격: 보드 규칙' + (ES.rt ? ' — 다음 배선부터' : '') : '간격 ' + fmt(ES.pcb.clr) + ' mm' + (ES.rt ? ' — 다음 배선부터' : ''));
+    warmRouter(); buildBar();
+    return true;
+  }
   // widths to offer: the board setup's track width list (.kicad_pro), the net classes, the current one, and common sizes
   function trackWidths() {
     var out = [], add = function (w) { w = +w; if (w > 0 && w < 20) { w = Math.round(w * 1e4) / 1e4; if (out.indexOf(w) < 0) out.push(w); } };
     try { var pro = proDru()[0]; if (pro) { var j = JSON.parse(pro), ds = j && j.board && j.board.design_settings; (ds && ds.track_widths || []).forEach(add); } } catch (err) { /* no project */ }
     try { var R = routeRules(); if (R && R.classes) Object.keys(R.classes).forEach(function (k) { add(R.classes[k].track_width); }); } catch (err) { /* */ }
     add(ES.rt ? ES.rt.s.state().width : ES.pcb.width);
-    if (out.length < 6) [0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.8, 1].forEach(function (w) { if (out.length < 8) add(w); });
+    add(0.127);
+    if (out.length < 7) [0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.8, 1].forEach(function (w) { if (out.length < 9) add(w); });
     return out.sort(function (a, b) { return a - b; });
   }
 
@@ -26968,10 +27135,36 @@ if (!KV.worker) {
   function cancelPress() { if (ES.press) { clearTimeout(ES.press.t); ES.press = null; } }
 
   var EDIT = KV.EDIT = {};
+  // the net being routed: the board draws it strong and dims the rest (KiCad's net highlight while routing)
+  EDIT.routeNet = function () { var rt = ES.rt; if (!rt || !isPcb()) return null; var n = rt.info && rt.info.net; if (!n) { try { n = rt.s.state().net; } catch (err) { n = null; } } return n || null; };
   EDIT.barHooks = []; EDIT.menuHooks = [];
   EDIT.cancelPress = cancelPress;
   EDIT.cancelGesture = function () { cancelPress(); if (ES.g) { if (ES.g.type === 'tdrag' && ES.g.d) ES.g.d.cancel(); if (ES.g.type === 'xt' && ES.g.def.cancel) ES.g.def.cancel(); ES.g = null; UI.render(); } };
   EDIT.docsRebuilt = function () { ES.idx = null; };
+  // ---------- Pencil eraser: strokes delete the tracks, vias and drawings they touch (one undo step per stroke) ----------
+  var ERASE_SKIP = { footprint: 1, pad: 1, symbol: 1, sheet: 1, zone: 1 };
+  function eraseAt(g, w, tol) {
+    var I = index();
+    I.items.forEach(function (it) {
+      if (ERASE_SKIP[it.kind] || g.seen.has(it.node) || !itemVisible(it)) return;
+      var b = it.bb; if (w[0] < b[0] - tol || w[0] > b[2] + tol || w[1] < b[1] - tol || w[1] > b[3] + tol) return;
+      if (it.hit(w[0], w[1], tol) < 0) return;
+      if (isPcb() && isLocked(it.node)) return;
+      g.seen.add(it.node); g.hits.push(it.node); buzz('align', w);
+    });
+  }
+  function setEraser(on) {
+    ES.eraser = !!on; if (ES.eraser) { cancelDraft(); }
+    document.body.classList.toggle('eraser', ES.eraser);
+    var c = document.getElementById('erasechip');
+    if (ES.eraser && !c) {
+      c = document.createElement('button'); c.id = 'erasechip'; c.type = 'button'; c.textContent = '지우개 켜짐 · 끄기';
+      c.onclick = function () { setEraser(false); };
+      (document.getElementById('view') || document.body).appendChild(c);
+    } else if (!ES.eraser && c) c.remove();
+    ES.eraseCur = null; UI.render(); return ES.eraser;
+  }
+  EDIT.setEraser = setEraser; EDIT.eraser = function () { return !!ES.eraser; };
   EDIT.down = function (p, e) {
     sync();
     closeMenu();
@@ -26979,6 +27172,7 @@ if (!KV.worker) {
     if (e.button === 2) { var it0 = pickItem(world(p), tolW(e)); if (it0 && !inSel(it0.node)) setSel([it0.node]); menu(p); ES.lpFired = true; return true; }
     if (e.button && e.button !== 0) return false;
     var w = world(p);
+    if (ES.eraser && isPcb() && e.pointerType !== 'touch') { ES.g = { type: 'erase', sp: p, moved: true, last: w, seen: new Set(), hits: [] }; eraseAt(ES.g, w, tolW(e) * 0.8); UI.render(); return true; }
     startPress(p, e);
     if (ES.tool === 'box') { ES.g = { type: 'box', a: w, b: w, sp: p, moved: false, add: e.shiftKey }; return true; }
     if (ES.tool === 'route' && ES.rt) { ES.g = { type: 'route', sp: p, moved: false, w0: w }; return true; }
@@ -27006,6 +27200,11 @@ if (!KV.worker) {
   };
   EDIT.move = function (p, e) {
     var g = ES.g; if (!g) return;
+    if (g.type === 'erase') {
+      var we = world(p), tl = tolW(e) * 0.8, dd = Math.hypot(we[0] - g.last[0], we[1] - g.last[1]), n = Math.max(1, Math.ceil(dd / Math.max(tl, 1e-3)));
+      for (var k = 1; k <= n; k++) eraseAt(g, [g.last[0] + (we[0] - g.last[0]) * k / n, g.last[1] + (we[1] - g.last[1]) * k / n], tl);
+      g.last = we; ES.eraseCur = we; UI.render(); return;
+    }
     if (!g.moved && Math.hypot(p[0] - g.sp[0], p[1] - g.sp[1]) > (e.pointerType === 'touch' ? 8 : 4)) { g.moved = true; cancelPress(); }
     if (!g.moved) return;
     var w = world(p);
@@ -27040,6 +27239,12 @@ if (!KV.worker) {
   };
   EDIT.up = function (p, e) {
     var g = ES.g; ES.g = null; cancelPress();
+    if (g && g.type === 'erase') {
+      var hn = g.hits.filter(alive);
+      if (hn.length) { ES.sel = ES.sel.filter(function (n) { return hn.indexOf(n) < 0; }); edit('지우개 ' + hn.length + '개', function (root) { E.remove(hn); if (KV.Ops && isPcb() && root) KV.Ops.pcb.pruneGroups(root); }); }
+      else UI.render();
+      return;
+    }
     if (g && g.type === 'xt' && !ES.lpFired) { if (g.def.up) g.def.up(world(p), e, g.moved); return; }
     if (ES.lpFired) { if (g && g.type === 'xt' && g.def.cancel) g.def.cancel(); ES.lpFired = false; UI.render(); return; }
     if (!g || !g.moved) { if (g && g.type === 'tdrag' && g.d) g.d.cancel(); EDIT.tap(p, e, true); return; }
@@ -27114,6 +27319,7 @@ if (!KV.worker) {
     return true;
   };
   EDIT.hover = function (p, e) {
+    if (ES.eraser && S.cur && e && e.pointerType !== 'touch') { ES.eraseCur = world(p); ES.eraseTol = tolW(e) * 0.8; UI.render(); return; }
     if (!S.cur || ES.tool === 'select' || ES.tool === 'box') { if (ES.cursor) { ES.cursor = null; UI.render(); } return; }
     var w = world(p);
     if (ES.rt && ES.tool === 'route') { ES.cursor = null; routeMove(magnet(w, e)); return; }
@@ -27153,6 +27359,8 @@ if (!KV.worker) {
       });
       ctx.globalAlpha = 1; ctx.setLineDash([]);
     }
+    if (g && g.type === 'erase') g.hits.forEach(function (n) { var it = I.byNode.get(n); if (it) shapes(it, 0, 0, '#E0412F', true); });
+    if (ES.eraser && ES.eraseCur) { var ec = P(ES.eraseCur[0], ES.eraseCur[1]), er = Math.max(6, (ES.eraseTol || tolW({ pointerType: 'pen' }) * 0.8) * v.scale); ctx.strokeStyle = '#E0412F'; ctx.lineWidth = 1.5; ctx.setLineDash([]); ctx.beginPath(); ctx.arc(ec[0], ec[1], er, 0, 6.2832); ctx.stroke(); }
     var mv = g && g.type === 'move' && g.moved ? g : null;
     for (i = 0; i < ES.sel.length; i++) {
       var it = I.byNode.get(ES.sel[i]); if (!it) continue;
@@ -27241,7 +27449,31 @@ if (!KV.worker) {
       });
       var bad = res.ok === false && !res.partial; // a real clearance problem; a stop in front of an obstacle is drawn as a normal track
       (res.segs || []).forEach(function (q) { line([[q.x1, q.y1], [q.x2, q.y2]], q.layer, q.width, q.head && bad ? [6, 4] : null, q.head ? 0.9 : 0.75); });
-      if (res.partial && ES.rt && ES.rt.cur) { // where the pen is, and that the way there is blocked
+      // the obstacle in the way: its copper filled red, its clearance zone as a pale band around it
+      (res.blockers || []).forEach(function (bk) {
+        var sh = bk.shape, cl = Math.max(bk.need || 0, 0);
+        ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        function path() {
+          ctx.beginPath();
+          if (sh.t === 'c') { var c0 = P(sh.x, sh.y); ctx.arc(c0[0], c0[1], Math.max(sh.r * v.scale, 2), 0, 6.2832); }
+          else if (sh.t === 's') { var a0 = P(sh.x1, sh.y1), b0 = P(sh.x2, sh.y2); ctx.moveTo(a0[0], a0[1]); ctx.lineTo(b0[0], b0[1]); }
+          else if (sh.t === 'p') sh.polys.forEach(function (pl) { pl.forEach(function (q, k) { var z = P(q[0], q[1]); if (k) ctx.lineTo(z[0], z[1]); else ctx.moveTo(z[0], z[1]); }); ctx.closePath(); });
+        }
+        var rr = sh.t === 's' ? sh.r : 0;
+        // clearance band
+        ctx.strokeStyle = MARK; ctx.globalAlpha = 0.16; ctx.lineWidth = Math.max(2 * (rr + cl) * v.scale, 3); path();
+        if (sh.t === 'c') { ctx.fillStyle = MARK; ctx.beginPath(); var c1 = P(sh.x, sh.y); ctx.arc(c1[0], c1[1], (sh.r + cl) * v.scale, 0, 6.2832); ctx.fill(); }
+        else ctx.stroke();
+        // the copper itself
+        ctx.globalAlpha = 0.55; ctx.fillStyle = MARK; ctx.strokeStyle = MARK;
+        if (sh.t === 's') { ctx.lineWidth = Math.max(2 * rr * v.scale, 2); path(); ctx.stroke(); }
+        else { path(); ctx.fill(); }
+        ctx.globalAlpha = 1; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]);
+        if (sh.t !== 's') { path(); ctx.stroke(); }
+        ctx.restore();
+      });
+      var noHead = !(res.segs || []).some(function (q) { return q.head; });
+      if ((res.partial || (res.ok === false && noHead)) && ES.rt && ES.rt.cur) { // where the pen is, and that the way there is blocked
         var hs2 = (res.segs || []).filter(function (q) { return q.head; }), te = hs2.length ? P(hs2[hs2.length - 1].x2, hs2[hs2.length - 1].y2) : null, cp = P(ES.rt.cur[0], ES.rt.cur[1]);
         ctx.save(); ctx.globalAlpha = 0.55; ctx.strokeStyle = ink; ctx.lineWidth = 1; ctx.setLineDash([3, 4]);
         if (te) { ctx.beginPath(); ctx.moveTo(te[0], te[1]); ctx.lineTo(cp[0], cp[1]); ctx.stroke(); }
@@ -27252,6 +27484,15 @@ if (!KV.worker) {
     }
     if (ES.rt) {
       routeTargets(ES.rt, ctx, v, P, dark);
+      // the ink of the stroke so far, drawn under the track: answers the Pencil at once, the router's track lands on it
+      var gS = g && g.type === 'route' && g.S;
+      if (gS && gS.ink && gS.ink.length > 1) {
+        ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = layerColor(ES.rt.s.state().layer); ctx.globalAlpha = 0.28;
+        ctx.lineWidth = Math.max((ES.rt.s.state().width || 0.25) * v.scale * 0.6, 2);
+        ctx.beginPath(); gS.ink.forEach(function (q, k) { var sp = P(q[0], q[1]); if (k) ctx.lineTo(sp[0], sp[1]); else ctx.moveTo(sp[0], sp[1]); });
+        if (gS.pred) { var pp = P(gS.pred[0], gS.pred[1]); ctx.lineTo(pp[0], pp[1]); }
+        ctx.stroke(); ctx.restore();
+      }
       routePreview(ES.rt.res, null);
       var tip = ES.rt.s.state().tip;
       if (tip) { var ts = P(tip[0], tip[1]); ctx.strokeStyle = MARK; ctx.lineWidth = 1.5; ctx.strokeRect(Math.round(ts[0]) - 6.5, Math.round(ts[1]) - 6.5, 13, 13); }
@@ -27730,6 +27971,7 @@ if (!KV.worker) {
         var wi = numIn(ES.rt ? ES.rt.s.state().width : ES.pcb.width, function (v) { ES.pcb.width = v; ES.pcb.widthSet = true; if (ES.rt) status('폭은 다음 배선부터 ' + fmt(v) + ' mm'); });
         if (!ES.pcb.widthSet && !ES.rt) { wi.value = ''; wi.placeholder = '자동'; }
         opts.appendChild(optLabel('폭', wi));
+        opts.appendChild(optLabel('간격', selectEl(CLRS.map(String), String(ES.pcb.clr), function (v) { routeClearance(v === 'rules' ? 'rules' : +v); }, CLRS.map(function (c) { return c === 'rules' ? '보드 규칙' : fmt(c); }))));
         opts.appendChild(optLabel('꺾기', selectEl(['45', '90'], ES.pcb.bend === '90' ? '90' : '45', function (v) { ES.pcb.bend = v; UI.render(); }, ['45°', '직각'])));
         if (cu.length > 2) opts.appendChild(optLabel('비아', selectEl(VIA_TYPES, ES.pcb.viaType || 'through', function (v) { ES.pcb.viaType = v; }, VIA_KO)));
         opts.appendChild(button('비아 (V)', switchLayer));
@@ -27807,7 +28049,7 @@ if (!KV.worker) {
   EDIT.dialog = dialog; EDIT.button = button; EDIT.ask = ask; EDIT.curRec = curRec; EDIT.refresh = refresh; EDIT.download = download; EDIT.buildBar = buildBar;
   EDIT.snapPt = snapPt; EDIT.gridOrigin = gridOrg; EDIT.isLocked = isLocked; EDIT.center = center; EDIT.itemsOf = itemsOf; EDIT.withGroups = withGroups; EDIT.selNodes = selNodes; EDIT.cancelDraft = cancelDraft; EDIT.isFpEdit = function () { return !!fpEd(); }; EDIT.isSymEdit = function () { return !!symEd(); };
   EDIT.routeRules = routeRules; EDIT.proDru = proDru;
-  EDIT.route = { start: routeStart, move: routeMove, fix: routeFix, finish: routeFinish, cancel: routeCancel, via: routeVia, undoLeg: routeUndoLeg, width: routeWidth, widths: trackWidths };
+  EDIT.route = { start: routeStart, move: routeMove, fix: routeFix, finish: routeFinish, cancel: routeCancel, via: routeVia, undoLeg: routeUndoLeg, width: routeWidth, widths: trackWidths, clearance: routeClearance, clearances: function () { return CLRS.slice(); }, clr: function () { return ES.pcb.clr; } };
   EDIT.toolLabel = function (t) {
     var ks = Object.keys(btnEls);
     for (var i = 0; i < ks.length; i++) { var o = btnEls[ks[i]]; if (o.b.tool === t) return String(o.el.textContent || '').split(' · ')[0].trim() || t; }
@@ -31562,12 +31804,21 @@ if (!KV.worker) {
 
   // status: fade after a few seconds unless it is an error or work in progress
   var st = $('status'), timer = 0;
+  // the top status bar is gone: errors (and undo / redo) show as a short toast above the tool bar instead
+  var toastEl = null, toastT = 0, lastToast = '', lastToastAt = 0;
+  function toast(t, kind) {
+    t = String(t || '').trim(); if (!t) return;
+    var now = Date.now(); if (t === lastToast && now - lastToastAt < 3000) return; lastToast = t; lastToastAt = now;
+    if (!toastEl) { toastEl = document.createElement('div'); toastEl.id = 'kvtoast'; ($('view') || body).appendChild(toastEl); }
+    toastEl.textContent = t; toastEl.className = 'show' + (kind === 'err' ? ' err' : '');
+    clearTimeout(toastT); toastT = setTimeout(function () { toastEl.className = kind === 'err' ? 'err' : ''; }, kind === 'err' ? 2600 : 1100);
+  }
+  KV.toast = toast;
   function quiet() {
-    clearTimeout(timer); if (st.classList.contains('quiet')) st.classList.remove('quiet');
     if (!on) return;
     var cls = st.className.replace('quiet', '').trim();
-    if (cls === 'busy' || cls === 'load') return;
-    timer = setTimeout(function () { st.classList.add('quiet'); }, cls === 'err' ? 6000 : 2500);
+    // blocked-route messages are shown on the board itself (the obstacle is outlined), so they make no toast
+    if (cls === 'err') { var tx = $('stxt').textContent || ''; if (!/^여기로는 배선할 수 없음|^막힌 곳/.test(tx)) toast(tx, 'err'); }
   }
   if (window.MutationObserver) new MutationObserver(quiet).observe($('stxt'), { childList: true, characterData: true, subtree: true });
   var lastCls = null;
@@ -31631,7 +31882,9 @@ if (!KV.worker) {
   // Apple Pencil: double tap = chooser (layer flip, via, width, previous tool); squeeze (Pencil Pro) = a tool palette where the Pencil is
   window.KV_pencil = function (kind, x, y) {
     if (!EDIT || !UI || !UI.S.cur) return 'no-doc';
-    if (kind === 'tap') { closePalette(); return toggleChooser(x, y); }
+    // double tap = eraser on/off (Apple's own default for the Pencil); the chooser is a three-finger tap (or 'menu')
+    if (kind === 'tap') { closePalette(); closeChooser(); if (!UI.isPcb || !UI.isPcb() || !EDIT.setEraser) { EDIT.prevTool(); after(); return 'tool:' + EDIT.state.tool; } var on = EDIT.setEraser(!EDIT.eraser()); KV.haptic('align', null); return 'eraser:' + (on ? 'on' : 'off'); }
+    if (kind === 'menu') { closePalette(); return toggleChooser(x, y); }
     if (kind === 'squeeze') { closeChooser(); return togglePalette(x, y); }
     return 'unknown';
   };
@@ -31697,7 +31950,9 @@ if (!KV.worker) {
       EDIT.setTool('via'); after(); return 'tool:' + ES.tool;
     },
     width: function (w) { return EDIT.route.width(w) ? 'width:' + curWidth() : 'width:none'; },
-    prev: function () { EDIT.prevTool(); after(); return 'tool:' + EDIT.state.tool; }
+    prev: function () { EDIT.prevTool(); after(); return 'tool:' + EDIT.state.tool; },
+    box: function () { if (EDIT.setEraser) EDIT.setEraser(false); if (EDIT.state.rt || EDIT.state.draft) EDIT.finish && EDIT.finish(); EDIT.setTool('box'); after(); return 'tool:' + EDIT.state.tool; },
+    eraser: function () { return 'eraser:' + (EDIT.setEraser(!EDIT.eraser()) ? 'on' : 'off'); }
   };
   window.KV_pencilChoose = function (key, arg) { closeChooser(); var f = ACT[key]; if (!f) return 'unknown'; try { return f(arg); } catch (err) { console.error(err); return 'error:' + (err && err.message || err); } };
   // radial: the buttons sit on a ring around the Pencil tip, the header is the hub (tap it to close)
@@ -31745,9 +32000,15 @@ if (!KV.worker) {
     });
     btn(ch, '━ 두께', KV.fmtW(curWidth()) + (rt ? ' · 지금 배선도' : ''), false, function () {
       var cw = curWidth();
-      sub('배선 두께 · WIDTH', EDIT.route.widths().map(function (w) { return [KV.fmtW(w), '', Math.abs(w - cw) < 1e-6, function () { closeChooser(); ACT.width(w); }]; }));
+      var items = EDIT.route.widths().map(function (w) { return [KV.fmtW(w), '', Math.abs(w - cw) < 1e-6, function () { closeChooser(); ACT.width(w); }]; });
+      if (EDIT.route.clearances) { var cc = EDIT.route.clr(); items.push(['↔ 간격', cc === 'rules' ? '보드 규칙' : KV.fmtW(cc), false, function () {
+        sub('배선 간격 · CLEARANCE', EDIT.route.clearances().map(function (c) { return [c === 'rules' ? '보드 규칙' : KV.fmtW(c), '', c === cc, function () { closeChooser(); EDIT.route.clearance(c); after(); }]; }));
+      }]); }
+      sub('배선 두께 · WIDTH', items);
     });
     btn(ch, '↶ 이전 도구', EDIT.toolLabel ? EDIT.toolLabel(ES.prevTool || 'select') : '', false, function () { closeChooser(); ACT.prev(); });
+    btn(ch, '⬚ 범위 선택', '펜으로 끌어서', ES.tool === 'box', function () { closeChooser(); ACT.box(); });
+    btn(ch, '⌫ 지우개', EDIT.eraser && EDIT.eraser() ? '켜짐 · 끄기' : '펜으로 문질러 지우기', !!(EDIT.eraser && EDIT.eraser()), function () { closeChooser(); ACT.eraser(); });
     place(ch, x, y);
     function sub(title, items) {
       ch.innerHTML = ''; head(ch, title);
@@ -31757,6 +32018,7 @@ if (!KV.worker) {
     }
     return 'chooser:' + ch.querySelectorAll('button').length;
   }
+  KV.openChooser = function (x, y) { return toggleChooser(x, y); };
   window.KV_pencilChooserItems = function () { return ch ? Array.prototype.map.call(ch.querySelectorAll('button'), function (b) { return b.textContent; }) : null; };
   KV.fmtW = function (w) { return (Math.round((+w || 0) * 1000) / 1000) + ' mm'; };
   css.textContent += '#pencil-ch{position:fixed;z-index:61;pointer-events:none;font-family:var(--font-sans,system-ui)}' +
@@ -31807,7 +32069,7 @@ if (!KV.worker) {
 })();
 }
 })();
-if (typeof window !== 'undefined' && typeof document !== 'undefined') { window.KV_BUILD = 'f62352ca5e71'; if ('serviceWorker' in navigator && location.protocol !== 'file:') { window.addEventListener('load', function () { var had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function (e) { console.warn('offline cache off', e); }); navigator.serviceWorker.addEventListener('controllerchange', function () { if (!had) return; var n = document.createElement('div'); n.id = 'kvupd'; n.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99999;background:#fff;border:1px solid #999;border-radius:8px;padding:8px 12px;font:14px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.15)'; n.textContent = '새 버전 · New version — '; var b = document.createElement('button'); b.textContent = '다시 불러오기 · Reload'; b.style.cssText = 'min-height:36px;margin-left:6px'; b.onclick = function () { location.reload(); }; n.appendChild(b); document.body.appendChild(n); }); }); } }
+if (typeof window !== 'undefined' && typeof document !== 'undefined') { window.KV_BUILD = '303e37d71b80'; if ('serviceWorker' in navigator && location.protocol !== 'file:') { window.addEventListener('load', function () { var had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function (e) { console.warn('offline cache off', e); }); navigator.serviceWorker.addEventListener('controllerchange', function () { if (!had) return; var n = document.createElement('div'); n.id = 'kvupd'; n.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99999;background:#fff;border:1px solid #999;border-radius:8px;padding:8px 12px;font:14px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.15)'; n.textContent = '새 버전 · New version — '; var b = document.createElement('button'); b.textContent = '다시 불러오기 · Reload'; b.style.cssText = 'min-height:36px;margin-left:6px'; b.onclick = function () { location.reload(); }; n.appendChild(b); document.body.appendChild(n); }); }); } }
 
 </script>
 </body>

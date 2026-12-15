@@ -3,7 +3,7 @@ import WebKit
 
 /// Holds the web app full screen and connects it to iPad features the browser cannot reach:
 /// Apple Pencil double tap / squeeze, saving to Files through the share sheet, files opened with the app.
-final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, UIPencilInteractionDelegate {
+final class WebViewController: UIViewController, UIScrollViewDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, UIPencilInteractionDelegate {
     private var webView: WKWebView!
     private var ready = false
     private var pendingOpen: [URL] = []
@@ -26,6 +26,13 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         wv.allowsLinkPreview = false
         wv.allowsBackForwardNavigationGestures = false
         wv.scrollView.bounces = false
+        // the pinch belongs to the drawing (handled in the page), never to the whole page
+        wv.scrollView.minimumZoomScale = 1
+        wv.scrollView.maximumZoomScale = 1
+        wv.scrollView.bouncesZoom = false
+        wv.scrollView.pinchGestureRecognizer?.isEnabled = false
+        wv.scrollView.delegate = self
+        wv.scrollView.isScrollEnabled = false
         wv.scrollView.contentInsetAdjustmentBehavior = .never
         wv.isOpaque = false
         wv.backgroundColor = Self.paper
@@ -236,6 +243,10 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     // MARK: self test (CI: simulator run with -selftest writes Documents/selftest.json)
 
     private var testRan = false
+    func viewForZooming(in scrollView: UIScrollView) -> UIView? { nil }
+    func scrollViewDidZoom(_ scrollView: UIScrollView) { if scrollView.zoomScale != 1 { scrollView.setZoomScale(1, animated: false) } }
+    func scrollViewWillBeginZooming(_ scrollView: UIScrollView, with view: UIView?) { scrollView.pinchGestureRecognizer?.isEnabled = false }
+
     private func runSelfTest(reason: String) {
         if testRan { return }
         testRan = true
@@ -261,12 +272,13 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
           window.KV_pencilRoll(0, true); out.roll = window.KV_pencilRoll(95, false); KV.EDIT.undo(); KV.EDIT.setSel([]);
         }
         if (KV && KV.EDIT) { KV.EDIT.setTool('route'); KV.EDIT.setTool('select'); }
-        out.errors = (window.KV_errors || []).length; out.errList = (window.KV_errors || []).slice(0, 5).map(String);
+        out.viewport = (document.querySelector('meta[name=viewport]') || {}).content || ''; out.slim = document.body.classList.contains('focus'); out.errors = (window.KV_errors || []).length; out.errList = (window.KV_errors || []).slice(0, 5).map(String);
         return JSON.stringify(out);
         """
         webView.callAsyncJavaScript(js, arguments: [:], in: nil, in: .page) { [weak self] result in
             guard let self = self else { return }
             var report: [String: Any] = [:]
+            report["pageZoomMax"] = Double(self.webView.scrollView.maximumZoomScale)
             switch result {
             case .success(let v): if let s = v as? String, let d = s.data(using: .utf8), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] { report = o }
             case .failure(let e): report["jsError"] = String(describing: e)

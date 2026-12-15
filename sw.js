@@ -5,7 +5,7 @@
 //    install, never in the way of the page) and on its first use;
 //  - a new version (new cache name) deletes the old caches when it takes over.
 // Same-origin files are served from the cache and refreshed in the background.
-var CACHE = 'kicad-app-bea71632d8c5', LIBCACHE = 'kicad-lib-2b1e3622e642', LIBINDEX = 'libindex.json';
+var CACHE = 'kicad-app-89344c157910', LIBCACHE = 'kicad-lib-2b1e3622e642', LIBINDEX = 'libindex.json';
 var SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
 function fresh(u) { return fetch(new Request(u, { cache: 'reload' })).then(function (r) { if (!r.ok) throw new Error(u + ' ' + r.status); return r; }); }
 self.addEventListener('install', function (e) {
@@ -36,6 +36,10 @@ self.addEventListener('fetch', function (e) {
     }));
     return;
   }
+  // only the app's own page is served from the cache on navigation; any other page of the site (a test page) goes
+  // straight to the network and is never stored under the app's page
+  var scope = new URL(self.registration.scope).pathname;
+  if (r.mode === 'navigate' && u.origin === location.origin && u.pathname !== scope && u.pathname !== scope + 'index.html') return;
   e.respondWith(caches.open(CACHE).then(function (c) {
     var key = r.mode === 'navigate' ? './index.html' : r;
     return c.match(key, { ignoreSearch: !fonts }).then(function (hit) {

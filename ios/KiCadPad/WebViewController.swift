@@ -85,7 +85,6 @@ final class WebViewController: UIViewController, UIScrollViewDelegate, WKNavigat
         if selfTest { DispatchQueue.main.asyncAfter(deadline: .now() + 70) { [weak self] in self?.runSelfTest(reason: "timeout") } }
     }
 
-    override var prefersHomeIndicatorAutoHidden: Bool { true }
 
     // MARK: Apple Pencil
 

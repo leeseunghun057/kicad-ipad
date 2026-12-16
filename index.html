@@ -19595,6 +19595,441 @@ if (!KV.worker) {
   KV.DRC.markerId = function (m) { return m.id; };
 })();
 
+// ===== pnsdrag.js =====
+if (!KV.worker) {
+// ---- KiCad PNS track dragging, ported line by line ----
+// Ported from KiCad (GPL-3.0-or-later):
+//   libs/kimath/include/geometry/direction45.h + libs/kimath/src/geometry/direction_45.cpp (DIRECTION_45,
+//     BuildInitialTrace, MITERED_45 / MITERED_90 only),
+//   libs/kimath/src/geometry/seg.cpp (SEG::intersects, LineDistance),
+//   libs/kimath/src/geometry/shape_line_chain.cpp (Simplify, Replace, Slice, Append),
+//   pcbnew/router/pns_line.cpp (LINE::dragSegment45, snapToNeighbourSegments, dragCorner45,
+//     dragCornerInternal, snapDraggedCorner, ChangedArea),
+//   pcbnew/router/pns_dragger.cpp (startDragSegment: segment vs corner; optimizeAndUpdateDraggedLine:
+//     bestAnchorForPoint, pointHasBadCorner),
+//   pcbnew/router/pns_optimizer.cpp (mergeFull / mergeStep with COST_ESTIMATOR::CornerCost,
+//     PRESERVE_VERTEX_CONSTRAINT, AREA_CONSTRAINT, mergeColinear).
+// KiCad works in integer nanometres; so does this file (points in mm are converted at the edges).
+// Arcs are not handled (a line with arcs is not dragged here). This file is GPL-3.0-or-later.
+//
+// API (points in mm, [x, y]):
+//   KV.PnsDrag.startMode(pts, segIndex, grab, width) -> { mode: 'segment'|'corner', index }
+//   KV.PnsDrag.drag(pts, mode, index, p, width, {posture:'45'|'90', snap: thresholdMm}) -> pts
+//   KV.PnsDrag.optimize(dragged, orig, p, width, coll, {posture}) -> pts  (coll(a, b) -> true if a-b collides)
+(function () {
+  'use strict';
+  var K = typeof KV !== 'undefined' ? KV : (typeof global !== 'undefined' ? (global.KV = global.KV || {}) : {});
+  var NM = 1e6;
+  function toI(p) { return [Math.round(p[0] * NM), Math.round(p[1] * NM)]; }
+  function toMM(p) { return [p[0] / NM, p[1] / NM]; }
+  function eq(a, b) { return a[0] === b[0] && a[1] === b[1]; }
+  function add(a, b) { return [a[0] + b[0], a[1] + b[1]]; }
+  function sub(a, b) { return [a[0] - b[0], a[1] - b[1]]; }
+  function sign(v) { return v > 0 ? 1 : v < 0 ? -1 : 0; }
+  function norm(v) { return Math.hypot(v[0], v[1]); }
+
+  // ---------- DIRECTION_45 ----------
+  var N = 0, NE = 1, E = 2, SE = 3, S = 4, SW = 5, W = 6, NW = 7, LAST = 8, UNDEF = -1;
+  var ANG_OBTUSE = 1, ANG_RIGHT = 2, ANG_ACUTE = 4, ANG_STRAIGHT = 8, ANG_HALF_FULL = 16, ANG_UNDEFINED = 32;
+  function D(d, a90) { return { d: d, a90: !!a90 }; }
+  function dirOfVec(v, a90) { // construct_ with y flipped (north is up = -y)
+    var x = v[0], y = -v[1];
+    if (x === 0 && y === 0) return D(UNDEF, a90);
+    var mag = 360.0 - (180.0 / Math.PI * Math.atan2(y, x)) + 90.0;
+    if (mag >= 360.0) mag -= 360.0;
+    if (mag < 0.0) mag += 360.0;
+    var dir = Math.floor((mag + 22.5) / 45.0);
+    if (dir >= LAST) dir -= LAST;
+    if (dir < 0) dir += LAST;
+    return D(dir, a90);
+  }
+  function dirOfSeg(s, a90) { return dirOfVec(sub(s.B, s.A), a90); }
+  function angle(a, b) {
+    if (a.d === UNDEF || b.d === UNDEF) return ANG_UNDEFINED;
+    var d = Math.abs(a.d - b.d);
+    if (d === 1 || d === 7) return ANG_OBTUSE;
+    if (d === 2 || d === 6) return ANG_RIGHT;
+    if (d === 3 || d === 5) return ANG_ACUTE;
+    if (d === 4) return ANG_HALF_FULL;
+    return ANG_STRAIGHT;
+  }
+  function isObtuse(a, b) { return angle(a, b) === ANG_OBTUSE; }
+  function isDiag(a) { return a.d >= 0 && a.d % 2 === 1; }
+  function right(a) { if (a.d === UNDEF) return D(UNDEF); return D(a.a90 ? (a.d + 2) % LAST : (a.d + 1) % LAST, a.a90); }
+  function left(a) { if (a.d === UNDEF) return D(UNDEF); return D(a.a90 ? (a.d + LAST - 2) % LAST : (a.d + LAST - 1) % LAST, a.a90); }
+  var VEC = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]];
+  function toVec(a) { return a.d === UNDEF ? [0, 0] : VEC[a.d]; }
+  function deq(a, b) { return a.d === b.d; }
+
+  // BuildInitialTrace (MITERED_45 / MITERED_90)
+  function buildInitialTrace(dir, p0, p1, startDiagonalArg, mode90) {
+    var startDiagonal = dir.d === UNDEF ? !!startDiagonalArg : isDiag(dir);
+    var w = Math.abs(p1[0] - p0[0]), h = Math.abs(p1[1] - p0[1]), sw = sign(p1[0] - p0[0]), sh = sign(p1[1] - p0[1]);
+    if (w === 0 || h === 0 || (!mode90 && h === w)) return [p0, p1];
+    var mp0, mp1, pl;
+    if (mode90) {
+      if (startDiagonal === (h >= w)) mp0 = [w * sw, 0]; else mp0 = [0, sh * h];
+      pl = [p0, add(p0, mp0), p1];
+    } else {
+      if (w > h) { mp0 = [(w - h) * sw, 0]; mp1 = [h * sw, h * sh]; }
+      else { mp0 = [0, sh * (h - w)]; mp1 = [sw * w, sh * w]; }
+      pl = [p0, startDiagonal ? add(p0, mp1) : add(p0, mp0), p1];
+    }
+    return simplify(pl);
+  }
+
+  // ---------- SEG ----------
+  function seg(a, b) { return { A: a, B: b }; }
+  function BI(v) { return BigInt(v); }
+  function cross(ax, ay, bx, by) { return BI(ax) * BI(by) - BI(ay) * BI(bx); }
+  function rescale(a, b, c) { // a * b / c, rounded like KiCad's rescale (round half away from zero)
+    var A = BI(a) * BI(b), C = BI(c);
+    if (C < 0n) { A = -A; C = -C; }
+    var r = C / 2n;
+    return Number(A < 0n ? (A - r) / C : (A + r) / C);
+  }
+  function collinearOverlap(s, o, useX, ignoreEnds, out) {
+    var a0 = useX ? s.A[0] : s.A[1], a1 = useX ? s.B[0] : s.B[1], b0 = useX ? o.A[0] : o.A[1], b1 = useX ? o.B[0] : o.B[1];
+    var c0 = useX ? s.A[1] : s.A[0], c1 = useX ? s.B[1] : s.B[0];
+    var amin = Math.min(a0, a1), amax = Math.max(a0, a1), bmin = Math.min(b0, b1), bmax = Math.max(b0, b1);
+    if (!(amax >= bmin && bmax >= amin)) return false;
+    var os = Math.max(amin, bmin), oe = Math.min(amax, bmax);
+    if (ignoreEnds && os === oe && (os === amin || os === amax) && (os === bmin || os === bmax)) return false;
+    if (out) {
+      var proj = Math.trunc((os + oe) / 2), other = a1 !== a0 ? c0 + rescale(proj - a0, c1 - c0, a1 - a0) : c0;
+      out.p = useX ? [proj, other] : [other, proj];
+    }
+    return true;
+  }
+  function intersects(s, o, ignoreEnds, lines, out) {
+    if (!lines) {
+      if (Math.max(s.A[0], s.B[0]) < Math.min(o.A[0], o.B[0]) || Math.max(o.A[0], o.B[0]) < Math.min(s.A[0], s.B[0]) ||
+          Math.max(s.A[1], s.B[1]) < Math.min(o.A[1], o.B[1]) || Math.max(o.A[1], o.B[1]) < Math.min(s.A[1], s.B[1])) return false;
+    }
+    var d1 = sub(s.B, s.A), d2 = sub(o.B, o.A), off = sub(o.A, s.A);
+    var det = cross(d2[0], d2[1], d1[0], d1[1]);
+    if (det === 0n) {
+      if (cross(d1[0], d1[1], off[0], off[1]) !== 0n) return false;
+      if (lines) {
+        if (out) out.p = eq(o.A, o.B) ? o.A : eq(s.A, s.B) ? s.A : [Math.trunc((s.A[0] + o.A[0]) / 2), Math.trunc((s.A[1] + o.A[1]) / 2)];
+        return true;
+      }
+      return collinearOverlap(s, o, Math.abs(d1[0]) >= Math.abs(d1[1]), ignoreEnds, out);
+    }
+    var p2 = cross(d2[0], d2[1], off[0], off[1]), p1 = cross(d1[0], d1[1], off[0], off[1]);
+    if (!lines) {
+      if (det > 0n) { if (p1 < 0n || p1 > det || p2 < 0n || p2 > det) return false; }
+      else { if (p1 > 0n || p1 < det || p2 > 0n || p2 < det) return false; }
+      if (ignoreEnds && (p1 === 0n || p1 === det) && (p2 === 0n || p2 === det)) return false;
+    }
+    if (out) {
+      out.p = [o.A[0] + rescaleBig(p1, d2[0], det), o.A[1] + rescaleBig(p1, d2[1], det)];
+    }
+    return true;
+  }
+  function rescaleBig(a, b, c) { var A = a * BI(b), C = c; if (C < 0n) { A = -A; C = -C; } var r = C / 2n; return Number(A < 0n ? (A - r) / C : (A + r) / C); }
+  function intersect(s, o) { var r = {}; return intersects(s, o, false, false, r) ? r.p : null; }
+  function intersectLines(s, o) { var r = {}; return intersects(s, o, false, true, r) ? r.p : null; }
+  function lineDistance(s, p) { // distance from p to the infinite line through s
+    var d = sub(s.B, s.A), L = norm(d); if (!L) return norm(sub(p, s.A));
+    return Math.round(Math.abs(d[0] * (p[1] - s.A[1]) - d[1] * (p[0] - s.A[0])) / L);
+  }
+  function segDist2(s, p) { // squared distance point-segment
+    var d = sub(s.B, s.A), L2 = d[0] * d[0] + d[1] * d[1], t = L2 ? ((p[0] - s.A[0]) * d[0] + (p[1] - s.A[1]) * d[1]) / L2 : 0;
+    t = t < 0 ? 0 : t > 1 ? 1 : t; var x = s.A[0] + t * d[0] - p[0], y = s.A[1] + t * d[1] - p[1]; return x * x + y * y;
+  }
+  function onSeg(p, a, b) { // TestSegmentHit(p, a, b, 0): exactly on the closed segment
+    if (cross(b[0] - a[0], b[1] - a[1], p[0] - a[0], p[1] - a[1]) !== 0n) return false;
+    return p[0] >= Math.min(a[0], b[0]) && p[0] <= Math.max(a[0], b[0]) && p[1] >= Math.min(a[1], b[1]) && p[1] <= Math.max(a[1], b[1]);
+  }
+  function collinear(s, o) { // SEG::Collinear: both ends of o on the line of s
+    var d = sub(s.B, s.A);
+    return cross(d[0], d[1], o.A[0] - s.A[0], o.A[1] - s.A[1]) === 0n && cross(d[0], d[1], o.B[0] - s.A[0], o.B[1] - s.A[1]) === 0n;
+  }
+
+  // ---------- SHAPE_LINE_CHAIN ----------
+  function segOf(l, i) { if (i < 0) i += l.length - 1; return seg(l[i], l[i + 1]); }
+  function segCount(l) { return Math.max(0, l.length - 1); }
+  function simplify(l) {
+    if (l.length < 3) return l.slice();
+    var out = [], st = 0, n = l.length;
+    while (st < n) {
+      out.push(l[st]);
+      if (st === n - 2) break;
+      var end = st + 2, can = true;
+      while (can && end < n) {
+        for (var t = st + 1; t !== end; t++) if (!onSeg(l[t], l[st], l[end])) { can = false; break; }
+        if (can) end++;
+      }
+      if (end === st + 2) st++;
+      else { var ns = end - 1; if (ns <= st) break; st = ns; }
+    }
+    if (out.length === 1) out.push(l[n - 1]);
+    if (!eq(l[n - 1], out[out.length - 1])) out.push(l[n - 1]);
+    return out;
+  }
+  function slice(l, a, b) { if (b < 0) b += l.length; if (a < 0) a += l.length; return l.slice(a, b + 1); }
+  function appendPt(l, p) { if (!l.length || !eq(l[l.length - 1], p)) l.push(p); return l; }
+  function appendChain(l, o) { if (!o.length) return l; var s = 0; if (l.length && eq(o[0], l[l.length - 1])) s = 1; for (var i = s; i < o.length; i++) l.push(o[i]); return l; }
+  function replace(l, a, b, o) { // Replace(startIndex, endIndex, line): points a..b (inclusive) by o
+    if (a < 0) a += l.length; if (b < 0) b += l.length;
+    return l.slice(0, a).concat(o, l.slice(b + 1));
+  }
+  function length(l) { var L = 0; for (var i = 0; i + 1 < l.length; i++) L += norm(sub(l[i + 1], l[i])); return L; }
+  function rev(l) { return l.slice().reverse(); }
+
+  // ---------- LINE::snapToNeighbourSegments / dragSegment45 ----------
+  function snapToNeighbourSegments(path, p, idx, thr) {
+    var snapP = [null, null], snapD = [-1, -1], dragDir = dirOfSeg(segOf(path, idx));
+    if (thr === 0) return p;
+    if (idx >= 2) { var s = segOf(path, idx - 2); if (deq(dirOfSeg(s), dragDir)) snapD[0] = lineDistance(s, p); snapP[0] = s.A; }
+    if (idx < segCount(path) - 2) { var s2 = segOf(path, idx + 2); if (deq(dirOfSeg(s2), dragDir)) snapD[1] = lineDistance(s2, p); snapP[1] = s2.A; }
+    var best = p, minD = Infinity;
+    for (var i = 0; i < 2; i++) if (snapD[i] >= 0 && snapD[i] < minD && snapD[i] <= thr) { minD = snapD[i]; best = snapP[i]; }
+    return best;
+  }
+  function dragSegment45(line, p, aIndex, thr) {
+    var path = line.slice(), target = snapToNeighbourSegments(path, p, aIndex, thr), index = aIndex;
+    var guideA = [null, null], guideB = [null, null];
+    if (index === 0) { path.splice(0, 0, path[index]); index++; }
+    if (index === segCount(path) - 1) path.splice(path.length - 1, 0, path[path.length - 1]);
+    var dragged = segOf(path, index), dragDir = dirOfSeg(dragged);
+    var sPrev = segOf(path, index - 1), sNext = segOf(path, index + 1), dirPrev = dirOfSeg(sPrev), dirNext = dirOfSeg(sNext);
+    if (deq(dirPrev, dragDir)) { dirPrev = left(dirPrev); path.splice(index, 0, path[index]); index++; }
+    else if (dirPrev.d === UNDEF) dirPrev = left(dragDir);
+    if (deq(dirNext, dragDir)) { dirNext = right(dirNext); path.splice(index + 1, 0, path[index + 1]); }
+    else if (dirNext.d === UNDEF) dirNext = right(dragDir);
+    sPrev = segOf(path, index - 1); sNext = segOf(path, index + 1); dragged = segOf(path, index);
+    if (aIndex === 0) { guideA[0] = seg(dragged.A, add(dragged.A, toVec(right(dragDir)))); guideA[1] = seg(dragged.A, add(dragged.A, toVec(left(dragDir)))); }
+    else if (angle(dirPrev, dragDir) & (ANG_OBTUSE | ANG_HALF_FULL)) { guideA[0] = seg(sPrev.A, add(sPrev.A, toVec(left(dragDir)))); guideA[1] = seg(sPrev.A, add(sPrev.A, toVec(right(dragDir)))); }
+    else guideA[0] = guideA[1] = seg(dragged.A, add(dragged.A, toVec(dirPrev)));
+    if (aIndex === segCount(line) - 1) { guideB[0] = seg(dragged.B, add(dragged.B, toVec(right(dragDir)))); guideB[1] = seg(dragged.B, add(dragged.B, toVec(left(dragDir)))); }
+    else if (angle(dirNext, dragDir) & (ANG_OBTUSE | ANG_HALF_FULL)) { guideB[0] = seg(sNext.B, add(sNext.B, toVec(left(dragDir)))); guideB[1] = seg(sNext.B, add(sNext.B, toVec(right(dragDir)))); }
+    else guideB[0] = guideB[1] = seg(dragged.B, add(dragged.B, toVec(dirNext)));
+    var sCur = seg(target, add(target, toVec(dragDir))), bestLen = Infinity, best = null;
+    for (var i = 0; i < 2; i++) for (var j = 0; j < 2; j++) {
+      var ip1 = intersectLines(sCur, guideA[i]), ip2 = intersectLines(sCur, guideB[j]);
+      if (!ip1 || !ip2) continue;
+      var s1 = seg(sPrev.A, ip1), s3 = seg(ip2, sNext.B), np = [], ip;
+      if ((ip = intersect(s1, sNext))) { appendPt(np, s1.A); appendPt(np, ip); appendPt(np, sNext.B); }
+      else if ((ip = intersect(s3, sPrev))) { appendPt(np, sPrev.A); appendPt(np, ip); appendPt(np, s3.B); }
+      else if ((ip = intersect(s1, s3))) { appendPt(np, sPrev.A); appendPt(np, ip); appendPt(np, sNext.B); }
+      else { appendPt(np, sPrev.A); appendPt(np, ip1); appendPt(np, ip2); appendPt(np, sNext.B); }
+      var L = Math.floor(length(np));
+      if (L < bestLen) { bestLen = L; best = np; }
+    }
+    var m = line.slice();
+    if (!best) return m;
+    if (m.length === 1) m = best;
+    else if (aIndex === 0) m = replace(m, 0, 1, best);
+    else if (aIndex === segCount(m) - 1) m = replace(m, -2, -1, best);
+    else m = replace(m, aIndex, aIndex + 1, best);
+    return simplify(m);
+  }
+
+  // ---------- LINE::dragCorner45 ----------
+  function dragCornerInternal(origin, p, mode90) {
+    var picked = null, i;
+    if (origin.length === 1) return buildInitialTrace(D(UNDEF), origin[0], p, false, mode90);
+    if (segCount(origin) === 1) {
+      var dir = dirOfVec(sub(origin[0], origin[1]));
+      return buildInitialTrace(D(UNDEF), origin[0], p, isDiag(dir), mode90);
+    }
+    var d = 1;
+    for (i = segCount(origin) - d; i >= 0; i--) {
+      var dStart = dirOfSeg(segOf(origin, i)), pStart = origin[i], paths = [], dirs = [], dPrev = i > 0 ? dirOfSeg(segOf(origin, i - 1)) : D(UNDEF);
+      for (var j = 0; j < 2; j++) { var pj = buildInitialTrace(dStart, pStart, p, j, mode90); if (segCount(pj) < 1) continue; paths.push(pj); dirs.push(dirOfSeg(segOf(pj, 0))); }
+      for (j = 0; j < dirs.length; j++) if (deq(dirs[j], dStart)) { picked = paths[j]; break; }
+      if (picked) break;
+      for (j = 0; j < dirs.length; j++) if (isObtuse(dirs[j], dPrev)) { picked = paths[j]; break; }
+      if (picked) break;
+    }
+    if (picked) return appendChain(slice(origin, 0, i), picked);
+    var last = dirOfVec(sub(origin[origin.length - 1], origin[origin.length - 2]));
+    return buildInitialTrace(D(UNDEF), origin[0], p, isDiag(last), mode90);
+  }
+  function snapDraggedCorner(path, p, idx, thr) {
+    var sStart = Math.max(idx - 2, 0), sEnd = Math.min(idx + 2, segCount(path) - 1), bestD = Infinity, best = p;
+    if (thr <= 0) return p;
+    for (var i = sStart; i <= sEnd; i++) {
+      var a = segOf(path, i);
+      for (var j = sStart; j < i; j++) {
+        var b = segOf(path, j);
+        if (!isObtuse(dirOfSeg(a), dirOfSeg(b))) continue;
+        var ip = intersectLines(a, b);
+        if (ip) { var dd = Math.round(norm(sub(ip, p))); if (dd < thr && dd < bestD) { bestD = dd; best = ip; } }
+      }
+    }
+    return best;
+  }
+  function dragCorner45(line, p, idx, thr, mode90) {
+    var path, snapped = snapDraggedCorner(line, p, idx, thr);
+    if (idx === 0) path = rev(dragCornerInternal(rev(line), snapped, mode90));
+    else if (idx === segCount(line)) path = dragCornerInternal(line, snapped, mode90);
+    else {
+      path = dragCornerInternal(slice(line, 0, idx), snapped, mode90);
+      var pr = rev(dragCornerInternal(rev(slice(line, idx, -1)), snapped, mode90));
+      appendChain(path, pr);
+    }
+    return simplify(path);
+  }
+
+  // ---------- DRAGGER helpers ----------
+  function pointHasBadCorner(l, v) {
+    if (v <= 0 || v >= l.length - 1) return false;
+    return !!(angle(dirOfSeg(seg(l[v - 1], l[v])), dirOfSeg(seg(l[v], l[v + 1]))) & (ANG_ACUTE | ANG_RIGHT | ANG_HALF_FULL));
+  }
+  function nearestPoint(l, p) { var best = null, bd = Infinity; for (var i = 0; i + 1 < l.length; i++) { var s = seg(l[i], l[i + 1]), d = sub(s.B, s.A), L2 = d[0] * d[0] + d[1] * d[1], t = L2 ? ((p[0] - s.A[0]) * d[0] + (p[1] - s.A[1]) * d[1]) / L2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t; var q = [Math.round(s.A[0] + t * d[0]), Math.round(s.A[1] + t * d[1])], dd = norm(sub(q, p)); if (dd < bd) { bd = dd; best = q; } } return best || l[0]; }
+  function findPt(l, p) { for (var i = 0; i < l.length; i++) if (eq(l[i], p)) return i; return -1; }
+  function bestAnchorForPoint(l, p) {
+    var nearest = nearestPoint(l, p), v = findPt(l, nearest);
+    if (v < 0 || !pointHasBadCorner(l, v)) return nearest;
+    for (var off = 1; off < l.length; off++) {
+      var r = v + off, cand = null;
+      if (r < l.length && !pointHasBadCorner(l, r)) cand = l[r];
+      var lf = v - off;
+      if (lf >= 0 && !pointHasBadCorner(l, lf)) { var lp = l[lf]; if (!cand || norm(sub(lp, p)) < norm(sub(cand, p))) return lp; }
+      if (cand) return cand;
+    }
+    return nearest;
+  }
+  function splitAt(l, p) { // SHAPE_LINE_CHAIN::Split: insert p as a vertex on the segment it lies on
+    if (findPt(l, p) >= 0) return l;
+    var bi = -1, bd = Infinity;
+    for (var i = 0; i + 1 < l.length; i++) { var d2 = segDist2(seg(l[i], l[i + 1]), p); if (d2 < bd) { bd = d2; bi = i; } }
+    if (bi < 0 || bd > 1) return l;
+    return l.slice(0, bi + 1).concat([p], l.slice(bi + 1));
+  }
+  function changedArea(self, other, width) {
+    self = simplify(self); other = simplify(other);
+    var ns = self.length, no = other.length, n = Math.min(ns, no), iStart = -1, iEs = -1, iEo = -1, i;
+    for (i = 0; i < n; i++) {
+      var p1 = self[i], p2 = other[i];
+      if (!eq(p1, p2)) {
+        if (i !== n - 1) { if (!onSeg(p2, self[i], self[i + 1])) { iStart = i; break; } }
+        else { iStart = i; break; }
+      }
+    }
+    for (i = 0; i < n; i++) { if (!eq(self[ns - 1 - i], other[no - 1 - i])) { iEs = ns - 1 - i; iEo = no - 1 - i; break; } }
+    if (iStart < 0) iStart = n;
+    if (iEs < 0) iEs = ns - 1;
+    if (iEo < 0) iEo = no - 1;
+    var bb = null;
+    function ext(p) { if (!bb) bb = [p[0], p[1], p[0], p[1]]; else { bb[0] = Math.min(bb[0], p[0]); bb[1] = Math.min(bb[1], p[1]); bb[2] = Math.max(bb[2], p[0]); bb[3] = Math.max(bb[3], p[1]); } }
+    for (i = iStart; i <= iEs; i++) ext(self[i]);
+    for (i = iStart; i <= iEo; i++) ext(other[i]);
+    if (bb) { bb[0] -= width; bb[1] -= width; bb[2] += width; bb[3] += width; }
+    return bb;
+  }
+
+  // ---------- OPTIMIZER (MERGE_SEGMENTS + MERGE_COLINEAR, PRESERVE_VERTEX, RESTRICT_AREA) ----------
+  function cornerCost2(a, b) {
+    switch (angle(dirOfSeg(a), dirOfSeg(b))) {
+      case ANG_OBTUSE: return 10; case ANG_STRAIGHT: return 5; case ANG_ACUTE: return 50; case ANG_RIGHT: return 30; case ANG_HALF_FULL: return 60; default: return 100;
+    }
+  }
+  function cornerCost(l) { var t = 0; for (var i = 0; i < segCount(l) - 1; i++) t += cornerCost2(segOf(l, i), segOf(l, i + 1)); return t; }
+  function inBox(bb, p) { return p[0] >= bb[0] && p[0] <= bb[2] && p[1] >= bb[1] && p[1] <= bb[3]; }
+  function segAngleHoriz(a, b) { // EDA_ANGLE between two segments is 0 or 180°
+    var u = sub(a.B, a.A), v = sub(b.B, b.A); return cross(u[0], u[1], v[0], v[1]) === 0n;
+  }
+  function mergeOptimize(l, coll, keepV, area, mode90) {
+    var cur = simplify2(l), step = segCount(cur) - 1;
+    function constraints(v1, v2, path, repl) {
+      if (keepV) {
+        var cv = false, i;
+        for (i = v1; i < v2; i++) if (segDist2(segOf(path, i), keepV) <= 1) { cv = true; break; }
+        if (cv) { var ok = false; for (i = 0; i < segCount(repl); i++) if (segDist2(segOf(repl, i), keepV) <= 1) { ok = true; break; } if (!ok) return false; }
+      }
+      if (area) {
+        var p1 = path[v1], p2 = path[v2], i1 = inBox(area, p1), i2 = inBox(area, p2);
+        if (!(i1 && i2)) {
+          if (v1 < path.length - 1 && !i1 && i2 && inBox(area, path[v1 + 1])) return segAngleHoriz(segOf(repl, 0), segOf(path, v1));
+          if (i1 && !i2 && inBox(area, path[v2 - 1])) return segAngleHoriz(segOf(repl, -1), segOf(path, v2 - 1));
+          return false;
+        }
+      }
+      return true;
+    }
+    function mergeStep(stepN) {
+      var nSegs = segCount(cur), costOrig = cornerCost(cur);
+      if (segCount(l) < 2) return false;
+      for (var n = 0; n < nSegs - stepN; n++) {
+        var s1 = segOf(cur, n), s2 = segOf(cur, n + stepN), path = [null, null], cost = [Infinity, Infinity];
+        for (var i = 0; i < 2; i++) {
+          var bypass = buildInitialTrace(D(UNDEF), s1.A, s2.B, i, mode90), ok = false;
+          var bad = false; for (var k = 0; k + 1 < bypass.length && !bad; k++) bad = coll(bypass[k], bypass[k + 1]);
+          if (!bad) ok = constraints(n, n + stepN + 1, cur, bypass);
+          if (ok) { path[i] = simplify2(replace(cur, n, n + stepN + 1, bypass)); cost[i] = cornerCost(path[i]); }
+        }
+        var picked = null;
+        if (cost[0] < costOrig && cost[0] < cost[1]) picked = path[0];
+        else if (cost[1] < costOrig) picked = path[1];
+        if (picked) { cur = picked; return true; }
+      }
+      return false;
+    }
+    if (step >= 0) {
+      for (var guard = 0; guard < 200; guard++) {
+        var maxStep = segCount(cur) - 2;
+        if (step > maxStep) step = maxStep;
+        if (step < 1) break;
+        if (!mergeStep(step)) step--;
+        if (!step) break;
+      }
+    }
+    // mergeColinear
+    for (var s = 0; s < segCount(cur) - 1; s++) {
+      var a = segOf(cur, s), b = segOf(cur, s + 1);
+      if (eq(a.A, a.B) || eq(b.A, b.B)) continue;
+      if (collinear(a, b)) { cur.splice(s + 1, 1); }
+    }
+    return cur;
+  }
+  function simplify2(l) { // Simplify2(true): drop duplicate points and collinear in-between points
+    var o = [];
+    for (var i = 0; i < l.length; i++) if (!o.length || !eq(o[o.length - 1], l[i])) o.push(l[i]);
+    var ch = true;
+    while (ch && o.length > 2) { ch = false; for (var k = 1; k + 1 < o.length; k++) if (onSeg(o[k], o[k - 1], o[k + 1])) { o.splice(k, 1); ch = true; break; } }
+    return o;
+  }
+
+  // ---------- public API ----------
+  function I(pts) { return pts.map(toI); }
+  function M(pts) { return pts.map(toMM); }
+  var API = {
+    // DRAGGER::startDragSegment: within half the width of an end the corner is dragged, else the segment
+    startMode: function (pts, k, grab, width, cornerTol) {
+      var A = pts[k], B = pts[k + 1], w2 = Math.max(width / 2, cornerTol || 0);
+      var dA = Math.hypot(grab[0] - A[0], grab[1] - A[1]), dB = Math.hypot(grab[0] - B[0], grab[1] - B[1]);
+      if (dA < w2 || dB < w2) return { mode: 'corner', index: dB <= dA ? k + 1 : k };
+      return { mode: 'segment', index: k };
+    },
+    // LINE::DragSegment / DragCorner (45° or 90°); snap = KiCad's snap threshold in mm (width / 4 when smoothing)
+    drag: function (pts, mode, index, p, width, o) {
+      o = o || {};
+      var L = simplifyKeepIndex(I(pts)), P = toI(p), thr = Math.round((o.snap == null ? width / 4 : o.snap) * NM), m90 = o.posture === '90';
+      var out = mode === 'segment' ? dragSegment45(L, P, index, thr) : dragCorner45(L, P, index, thr, m90);
+      return M(out);
+    },
+    // DRAGGER::optimizeAndUpdateDraggedLine
+    optimize: function (dragged, orig, p, width, coll, o) {
+      o = o || {};
+      var D_ = I(dragged), O_ = I(orig), P = toI(p), anchor = P;
+      if (findPt(D_, P) < 0) anchor = bestAnchorForPoint(D_, P);
+      D_ = splitAt(D_, anchor);
+      var area = o.entire ? null : changedArea(D_, O_, Math.round(width * NM));
+      if (!o.entire && !area) area = [P[0], P[1], P[0], P[1]];
+      var collI = function (a, b) { return coll(toMM(a), toMM(b)); };
+      return M(mergeOptimize(D_, collI, anchor, area, o.posture === '90'));
+    },
+    _: { dirOfVec: dirOfVec, buildInitialTrace: buildInitialTrace, simplify: simplify, dragSegment45: dragSegment45, dragCorner45: dragCorner45, toI: toI, toMM: toMM }
+  };
+  function simplifyKeepIndex(l) { return l; } // the caller's index refers to the line as given; KiCad's assembled line has no collinear dupes
+  K.PnsDrag = API;
+})();
+}
+
 // ===== router.js =====
 if (!KV.worker) {
 // ---- interactive router: walkaround / shove / drag (KiCad PNS style) ----
@@ -20460,38 +20895,25 @@ if (!KV.worker) {
     return api;
   }
 
-  // ---------- drag an existing track segment (PNS DRAGGER, DragSegment45) ----------
-  function dragPts(pts, k, off, posture) {
-    var A = pts[k], B = pts[k + 1], dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, nx = -uy, ny = ux;
-    if (Math.abs(off) < 1e-7) return pts.slice();
-    var A2 = [A[0] + nx * off, A[1] + ny * off], B2 = [B[0] + nx * off, B[1] + ny * off], a = Math.abs(off), out;
-    function meet(P, Q, S0) { // intersection of line P->Q (extended) with the shifted line through S0 along u; param s along P->Q
-      var px = Q[0] - P[0], py = Q[1] - P[1], den = px * uy - py * ux; if (Math.abs(den) < 1e-12) return null;
-      var s = ((S0[0] - P[0]) * uy - (S0[1] - P[1]) * ux) / den; return { p: [P[0] + s * px, P[1] + s * py], s: s };
-    }
-    var head, tail, diag = posture !== '90';
-    if (k === 0) head = diag ? [A, [A2[0] + ux * a, A2[1] + uy * a]] : [A, A2];
-    else { var m = meet(pts[k - 1], A, A2); head = m && m.s > 1e-6 ? pts.slice(0, k).concat([m.p]) : pts.slice(0, k).concat(diag ? [[A2[0] + ux * a, A2[1] + uy * a]] : [A2]); }
-    var n = pts.length - 1;
-    if (k + 1 === n) tail = diag ? [[B2[0] - ux * a, B2[1] - uy * a], B] : [B2, B];
-    else { var m2 = meet(pts[k + 2], B, B2); tail = m2 && m2.s > 1e-6 ? [m2.p].concat(pts.slice(k + 2)) : (diag ? [[B2[0] - ux * a, B2[1] - uy * a]] : [B2]).concat(pts.slice(k + 2)); }
-    out = head.concat(tail);
-    // if the 45° entry/exit legs overlap on a short segment, fall back to the plain shifted corners
-    var h = head[head.length - 1], t = tail[0];
-    if ((t[0] - h[0]) * ux + (t[1] - h[1]) * uy < -1e-9) out = head.slice(0, -1).concat([A2, B2], tail.slice(1));
-    return clean(out);
-  }
+  // ---------- drag an existing track (PNS DRAGGER: DragSegment45 / DragCorner45 + walkaround / shove + optimizer) ----------
+  // The geometry is KiCad's own, ported line by line in pnsdrag.js (KV.PnsDrag).
   function dragTrack(doc, segNode, grab, o) {
     o = o || {};
     var t0 = now(), W = getWorld(doc, o), it = W.byNode.get(segNode), mode = o.mode || 'walkaround', posture = o.posture === '90' ? '90' : '45';
     var api = { world: W, initMs: now() - t0 };
     if (!it || !it.line) { api.move = function () { return { segs: [], vias: [], shoved: [], ok: false, reason: '배선이 아님' }; }; api.finish = function () { release(W, false); return { add: [], modify: [], remove: [] }; }; api.cancel = function () { release(W, false); }; return api; }
-    var line = it.line, k = line.items.indexOf(it), base = line.pts.slice(), A = base[k], B = base[k + 1];
-    var L = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, nx = -(B[1] - A[1]) / L, ny = (B[0] - A[0]) / L, g0 = (grab[0] - A[0]) * nx + (grab[1] - A[1]) * ny;
+    var line = it.line, k = line.items.indexOf(it), base = line.pts.slice(), PD = KV.PnsDrag;
+    // DRAGGER::startDragSegment: a grab within half the width of an end drags that corner, else the segment.
+    // o.corner (a corner handle) drags the corner nearest to the grab.
+    var sm = PD.startMode(base, k, grab, line.w, o.cornerTol || 0);
+    if (o.corner) { var dA = Math.hypot(grab[0] - base[k][0], grab[1] - base[k][1]), dB = Math.hypot(grab[0] - base[k + 1][0], grab[1] - base[k + 1][1]); sm = { mode: 'corner', index: dB <= dA ? k + 1 : k }; }
+    api.dragMode = sm.mode; api.dragIndex = sm.index;
     var last = { pts: base, lineMap: null, viaMap: null, ok: true }, cur = null;
     api.move = function (pt) {
-      var t1 = now(), deadline = t1 + (o.budget || 40), off = (pt[0] - A[0]) * nx + (pt[1] - A[1]) * ny - g0;
-      var pts = dragPts(base, k, off, posture), ok = true, reason = '', lineMap = null, viaMap = null;
+      var t1 = now(), deadline = t1 + (o.budget || 40);
+      // snap threshold as KiCad: width / 4 in walkaround, width / 2 in shove (SmoothDraggedSegments on)
+      var pts = PD.drag(base, sm.mode, sm.index, pt, line.w, { posture: posture, snap: line.w / (mode === 'shove' ? 2 : 4) }), ok = true, reason = '', lineMap = null, viaMap = null;
+      if (pts.length < 2) return { ok: false, reason: '끌 수 없음', segs: [], vias: [], shoved: [] };
       W.reset(); line.items.forEach(function (x) { W.hid.add(x); });
       var segs = []; for (var q = 0; q + 1 < pts.length; q++) segs.push({ a: pts[q], b: pts[q + 1], w: line.w, layer: line.layer });
       // KiCad's walkaround: the dragged part goes round what is in the way (clockwise or the other way, the shorter wins)
@@ -20501,7 +20923,7 @@ if (!KV.worker) {
         var best = null;
         [true, false].forEach(function (fwd) { var r = walk(pts, hf, fwd, 80); if (r.ok && (!best || plen(r.pts) < plen(best))) best = r.pts; });
         if (!best) { reason = '장애물에 막힘 (Obstacle)'; return false; }
-        pts = clean(best); segs = [];   // not optimised: that would pull the line straight back to where it came from
+        pts = clean(best); segs = [];
         for (q = 0; q + 1 < pts.length; q++) segs.push({ a: pts[q], b: pts[q + 1], w: line.w, layer: line.layer });
         W.reset(); line.items.forEach(function (x) { W.hid.add(x); });
         if (W.check(segs, [], line.net).length) { reason = '간격 위반 (Clearance)'; return false; }
@@ -20522,6 +20944,12 @@ if (!KV.worker) {
           if (!walkRound()) { ok = false; reason = reason || why; } else reason = '';
         }
       } else if (mode === 'walkaround') { if (!walkRound()) ok = false; }
+      // DRAGGER::optimizeAndUpdateDraggedLine: merge segments near the change, keeping the vertex under the pointer
+      if (ok && o.optimize !== false) {
+        W.reset(); line.items.forEach(function (x) { W.hid.add(x); });
+        var hfo = W.hfn(line.layer, line.net, line.w, posture, null); hfo.prep(pts[0]); hfo.prep(pts[pts.length - 1]);
+        try { pts = PD.optimize(pts, base, pt, line.w, makeColl(hfo), { posture: posture }); } catch (err) { /* keep the unoptimised line */ }
+      }
       W.reset();
       cur = { pts: pts, lineMap: lineMap, viaMap: viaMap, ok: ok };
       if (ok) last = cur;
@@ -21315,7 +21743,7 @@ if (!KV.worker) {
         ed.insert(root, at < 0 ? root.length : at, n);
       });
     },
-    _walk: walk, _optimize: optimize, _postures: postures, _dragPts: dragPts
+    _walk: walk, _optimize: optimize, _postures: postures
   };
 })();
 }
@@ -27413,7 +27841,7 @@ if (!KV.worker) {
   var MODE_KO = { walkaround: '돌아가기', shove: '밀기', ignore: '무시' };
   // drag an existing track segment with the select tool (KV.Router.dragTrack)
   function dragStart(g, w) {
-    try { g.d = KV.Router.dragTrack(S.cur, g.node, g.grab, { rules: routeRules(), mode: ES.pcb.rmode === 'ignore' ? 'walkaround' : ES.pcb.rmode, posture: ES.pcb.bend === '90' ? '90' : '45' }); }
+    try { g.d = KV.Router.dragTrack(S.cur, g.node, g.grab, { corner: !!g.corner, rules: routeRules(), mode: ES.pcb.rmode === 'ignore' ? 'walkaround' : ES.pcb.rmode, posture: ES.pcb.bend === '90' ? '90' : '45' }); }
     catch (err) { console.error(err); g.d = null; return; }
     var it = g.d.world && g.d.world.byNode && g.d.world.byNode.get(g.node);
     g.hide = it && it.line ? it.line.nodes.filter(Boolean) : [g.node];
@@ -27796,33 +28224,6 @@ if (!KV.worker) {
   function lpDelay(e) { var t = e && e.pointerType; return t === 'pen' ? 420 : t === 'touch' ? 500 : 520; }
   function cancelPress() { if (ES.press) { clearTimeout(ES.press.t); ES.press = null; } }
 
-  // a leg from a to b in 45° (or 90°) steps; of the two ways to bend, the one whose first leg leaves a closest to dir
-  function bend45(a, b, dir, posture) {
-    var dx = b[0] - a[0], dy = b[1] - a[1], ax = Math.abs(dx), ay = Math.abs(dy), sx = dx < 0 ? -1 : 1, sy = dy < 0 ? -1 : 1, c1, c2;
-    if (ax < 1e-6 || ay < 1e-6 || (posture !== '90' && Math.abs(ax - ay) < 1e-6)) return [a, b];
-    if (posture === '90') { c1 = [b[0], a[1]]; c2 = [a[0], b[1]]; }
-    else if (ax > ay) { c1 = [r6(a[0] + sx * (ax - ay)), a[1]]; c2 = [r6(a[0] + sx * ay), b[1]]; }
-    else { c1 = [a[0], r6(a[1] + sy * (ay - ax))]; c2 = [b[0], r6(a[1] + sy * ax)]; }
-    function score(c) { var vx = c[0] - a[0], vy = c[1] - a[1], L = Math.hypot(vx, vy) || 1; return dir ? (vx * dir[0] + vy * dir[1]) / L : 0; }
-    return [a, score(c2) > score(c1) + 1e-9 ? c2 : c1, b];
-  }
-  function segAt(list) { var L = S.cur.items.segs; for (var i = 0; i < L.length; i++) if (L[i].node.indexOf(list) >= 0) return L[i]; return null; }
-  function rebend(g, q) {
-    var n = ES.sel[0], hs = handlesOf(), post = ES.pcb.bend === '90' ? '90' : '45', out = [], i;
-    var me = null; for (i = 0; i < S.cur.items.segs.length; i++) if (S.cur.items.segs[i].node === n) me = S.cur.items.segs[i];
-    var oth = null; for (i = 0; i < hs.length; i++) if (!(hs[i][0] === g.ref[0] && hs[i][1] === g.ref[1])) oth = [hs[i][0][hs[i][1]], hs[i][0][hs[i][1] + 1]];
-    function leg(node, fixed, sg) {
-      var L = Math.hypot(g.orig[0] - fixed[0], g.orig[1] - fixed[1]) || 1, dir = [(g.orig[0] - fixed[0]) / L, (g.orig[1] - fixed[1]) / L];
-      out.push({ node: node, pts: bend45(fixed, q, dir, post), w: sg ? sg.w : KV.val(node, 'width', 0.25), layer: KV.val(node, 'layer', ES.pcb.layer), net: sg ? sg.net : '' });
-    }
-    if (oth) leg(n, oth, me);
-    (g.att || []).forEach(function (a) {
-      if (!(a.list[0] === 'start' || a.list[0] === 'end') || !a.other) return;
-      var sg = segAt(a.list); if (!sg || sg.node === n) return;
-      a.seg = true; leg(sg.node, a.other, sg);
-    });
-    return out;
-  }
   var EDIT = KV.EDIT = {};
   // the net being routed: the board draws it strong and dims the rest (KiCad's net highlight while routing)
   EDIT.routeNet = function () { var rt = ES.rt; if (!rt || !isPcb()) return null; var n = rt.info && rt.info.net; if (!n) { try { n = rt.s.state().net; } catch (err) { n = null; } } return n || null; };
@@ -27882,6 +28283,11 @@ if (!KV.worker) {
     if (h && isPcb() && ES.sel.some(isLocked)) { status('고정(locked)된 항목은 끝점을 옮길 수 없음', 'err'); h = null; }
     if (h) {
       var o = [h[0][h[1]], h[0][h[1] + 1]];
+      // a track's corner or end: KiCad's corner drag (LINE::DragCorner45 through the router); Alt / Option = free angle
+      if (isPcb() && ES.sel.length === 1 && ES.sel[0][0] === 'segment' && KV.Router && KV.PnsDrag && !fpEd() && !e.altKey) {
+        ES.g = { type: 'tdrag', node: ES.sel[0], grab: o, corner: true, sp: p, moved: false, d: null, res: null };
+        return true;
+      }
       ES.g = { type: 'handle', ref: h, orig: o, to: o, sp: p, moved: false, att: ES.keep ? attachments(ES.sel, [o]).filter(function (a) { return !(a.list === h[0] && a.i === h[1]); }) : [] };
       return true;
     }
@@ -27966,10 +28372,6 @@ if (!KV.worker) {
       var n = ES.sel[0], q;
       if (isPcb()) q = (n[0] === 'segment' || n[0] === 'arc') ? pcbSnap(w, e, KV.val(n, 'layer', null)) : snapPt(w);
       else q = schSnap(w, e);
-      g.paths = null;
-      // a track end or corner: every track that meets there is bent again in 45° (or 90°) steps from its fixed end to
-      // the snapped point, like laying a new track (KiCad's corner drag); hold Alt / Option for a free angle
-      if (isPcb() && !e.altKey && n[0] === 'segment') { g.to = q; g.paths = rebend(g, q); UI.render(); return; }
       // a straight line keeps 45° / 90° steps while its end is dragged (hold Alt / Option for a free angle)
       if (isPcb() && !e.altKey && n[0] === 'gr_line') {
         var hs2 = handlesOf(), oth = null;
@@ -28024,17 +28426,6 @@ if (!KV.worker) {
     } else if (g.type === 'handle') {
       var r = g.ref, to = g.to;
       if (same(to, g.orig)) { UI.render(); return; }
-      if (g.paths) {
-        var gp = g.paths;
-        edit('배선 끝점 옮기기', function (root) {
-          gp.forEach(function (pa) {
-            E.remove([pa.node]);
-            for (var k = 0; k + 1 < pa.pts.length; k++) if (!same(pa.pts[k], pa.pts[k + 1])) E.pcb.addSegment(root, pa.pts[k], pa.pts[k + 1], pa.w, pa.layer, pa.net);
-          });
-          applyAttach(g.att.filter(function (a) { return !a.seg; }), to[0] - g.orig[0], to[1] - g.orig[1], null);
-        });
-        return;
-      }
       edit('끝점 옮기기', function () {
         ed.set(r[0], r[1], r6(to[0])); ed.set(r[0], r[1] + 1, r6(to[1]));
         applyAttach(g.att, to[0] - g.orig[0], to[1] - g.orig[1], null);
@@ -28160,16 +28551,7 @@ if (!KV.worker) {
       ctx.fillStyle = paper; ctx.strokeStyle = MARK; ctx.lineWidth = 1.5;
       ctx.fillRect(s[0] - hsz, s[1] - hsz, hsz * 2, hsz * 2); ctx.strokeRect(s[0] - hsz, s[1] - hsz, hsz * 2, hsz * 2);
     });
-    if (g && g.type === 'handle' && g.moved && g.paths) {
-      ctx.strokeStyle = ink; ctx.lineCap = 'round'; ctx.setLineDash([]);
-      g.paths.forEach(function (pa) {
-        ctx.lineWidth = Math.max(1.5, pa.w * UI.view().scale); ctx.globalAlpha = 0.55; ctx.beginPath();
-        pa.pts.forEach(function (r, k) { var s3 = P(r[0], r[1]); if (k) ctx.lineTo(s3[0], s3[1]); else ctx.moveTo(s3[0], s3[1]); });
-        ctx.stroke(); ctx.globalAlpha = 1;
-      });
-      if (g.to.snap) { var sq3 = P(g.to[0], g.to[1]); ctx.strokeStyle = MARK; ctx.lineWidth = 1.5; ctx.strokeRect(sq3[0] - 6, sq3[1] - 6, 12, 12); }
-      rubber(g.att.filter(function (a) { return !a.seg; }), g.to[0] - g.orig[0], g.to[1] - g.orig[1]);
-    } else if (g && g.type === 'handle' && g.moved) {
+    if (g && g.type === 'handle' && g.moved) {
       var n0 = ES.sel[0], pts = E.refs(n0).P;
       ctx.strokeStyle = ink; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]);
       ctx.beginPath();
@@ -33736,7 +34118,7 @@ if (!KV.worker) {
 })();
 }
 })();
-if (typeof window !== 'undefined' && typeof document !== 'undefined') { window.KV_BUILD = '57f5b0a7107b'; if ('serviceWorker' in navigator && location.protocol !== 'file:') { window.addEventListener('load', function () { var had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function (e) { console.warn('offline cache off', e); }); navigator.serviceWorker.addEventListener('controllerchange', function () { if (!had) return; var n = document.createElement('div'); n.id = 'kvupd'; n.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99999;background:#fff;border:1px solid #999;border-radius:8px;padding:8px 12px;font:14px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.15)'; n.textContent = '새 버전 · New version — '; var b = document.createElement('button'); b.textContent = '다시 불러오기 · Reload'; b.style.cssText = 'min-height:36px;margin-left:6px'; b.onclick = function () { location.reload(); }; n.appendChild(b); document.body.appendChild(n); }); }); } }
+if (typeof window !== 'undefined' && typeof document !== 'undefined') { window.KV_BUILD = '54e9655d7c82'; if ('serviceWorker' in navigator && location.protocol !== 'file:') { window.addEventListener('load', function () { var had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function (e) { console.warn('offline cache off', e); }); navigator.serviceWorker.addEventListener('controllerchange', function () { if (!had) return; var n = document.createElement('div'); n.id = 'kvupd'; n.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99999;background:#fff;border:1px solid #999;border-radius:8px;padding:8px 12px;font:14px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.15)'; n.textContent = '새 버전 · New version — '; var b = document.createElement('button'); b.textContent = '다시 불러오기 · Reload'; b.style.cssText = 'min-height:36px;margin-left:6px'; b.onclick = function () { location.reload(); }; n.appendChild(b); document.body.appendChild(n); }); }); } }
 
 </script>
 </body>

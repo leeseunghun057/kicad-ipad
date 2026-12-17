@@ -9456,15 +9456,22 @@ KV.unzip = async function (buf, wanted) {
     // ---- net highlight cache ----
     var hl = null;
     function buildHl(net) {
-      var h = { net: net, layers: {}, vias: new Path2D(), nv: 0 }, k, m;
-      function hg(L) { return h.layers[L] || (h.layers[L] = { strokes: new Map(), fill: new Path2D() }); }
+      // each layer keeps the world box of what it holds, so drawing the net clears and copies only that part of the screen
+      var h = { net: net, layers: {}, vias: new Path2D(), nv: 0, vb: BB() }, k, m;
+      function hg(L) { return h.layers[L] || (h.layers[L] = { strokes: new Map(), fill: new Path2D(), bb: BB() }); }
       function hs(L, w) { var g = hg(L), key = Math.round(w * 20000), p = g.strokes.get(key); if (!p) { p = { w: w, path: new Path2D() }; g.strokes.set(key, p); } return p.path; }
-      for (k = 0; k < segs.length; k++) { var s = segs[k]; if (s.net === net) { var p = hs(s.layer, s.w); p.moveTo(s.x1, s.y1); p.lineTo(s.x2, s.y2); } }
-      for (k = 0; k < arcs.length; k++) { var a = arcs[k]; if (a.net === net) polyTo(hs(a.layer, a.w), a.pts, false); }
-      for (k = 0; k < pads.length; k++) { var P = pads[k]; if (P.net === net) for (m = 0; m < P.layers.length; m++) if (/\.Cu$/.test(P.layers[m])) { padShapeHl(P, hg(P.layers[m]).fill, hs, P.layers[m]); } }
-      for (k = 0; k < vias.length; k++) { var v = vias[k]; if (v.net === net) { circleTo(h.vias, v.x, v.y, v.size / 2); h.nv++; } }
-      for (k = 0; k < zones.length; k++) { var z = zones[k]; if (z.net === net) for (var L in z.fills) for (m = 0; m < z.fills[L].length; m++) fillPoly(hg(L).zfill || (hg(L).zfill = new Path2D()), z.fills[L][m]); }
+      for (k = 0; k < segs.length; k++) { var s = segs[k]; if (s.net === net) { var p = hs(s.layer, s.w); p.moveTo(s.x1, s.y1); p.lineTo(s.x2, s.y2); ext(hg(s.layer).bb, s.x1, s.y1, s.w); ext(hg(s.layer).bb, s.x2, s.y2, s.w); } }
+      for (k = 0; k < arcs.length; k++) { var a = arcs[k]; if (a.net === net) { polyTo(hs(a.layer, a.w), a.pts, false); for (m = 0; m < a.pts.length; m++) ext(hg(a.layer).bb, a.pts[m][0], a.pts[m][1], a.w); } }
+      for (k = 0; k < pads.length; k++) { var P = pads[k]; if (P.net === net) for (m = 0; m < P.layers.length; m++) if (/\.Cu$/.test(P.layers[m])) { padShapeHl(P, hg(P.layers[m]).fill, hs, P.layers[m]); ext(hg(P.layers[m]).bb, P.x, P.y, padR(P)); } }
+      for (k = 0; k < vias.length; k++) { var v = vias[k]; if (v.net === net) { circleTo(h.vias, v.x, v.y, v.size / 2); h.nv++; ext(h.vb, v.x, v.y, v.size); } }
+      for (k = 0; k < zones.length; k++) { var z = zones[k]; if (z.net === net) for (var L in z.fills) for (m = 0; m < z.fills[L].length; m++) { var zp = z.fills[L][m]; fillPoly(hg(L).zfill || (hg(L).zfill = new Path2D()), zp); for (var q = 0; q < zp.length; q++) ext(hg(L).bb, zp[q][0], zp[q][1], 0); } }
       return h;
+    }
+    // a radius that holds the whole pad, custom primitives included (they can reach past the pad size)
+    function padR(P) {
+      var r = Math.hypot(P.w || 0, P.h || P.w || 0) / 2 + Math.abs(P.ox || 0) + Math.abs(P.oy || 0);
+      if (P.shape === 'custom') r = Math.max(r * 4, 5);
+      return r + 0.05;
     }
     function padShapeHl(P, path, hs, layer) {
       // custom pad primitives stroke into the shared layer geometry in padShape; for highlight draw only the fills + anchor
@@ -9524,26 +9531,39 @@ KV.unzip = async function (buf, wanted) {
       if (!doc._nid) doc._nid = (KV._netDocN = (KV._netDocN || 0) + 1);
       var key = [doc._nid, net, view.ox, view.oy, view.scale, view.flip, W, H, dark, o.zones, layers.map(function (q) { return q.visible ? 1 : 0; }).join('')].join('|');
       var nc = KV._netCv; // one canvas shared by all boards (a canvas per edit would pile up on iOS)
-      if (nc && nc.key === key) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.drawImage(nc.c, 0, 0); ctx.restore(); return; }
+      if (nc && nc.key === key) { var r0 = nc.r; if (r0) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.drawImage(nc.c, r0[0], r0[1], r0[2], r0[3], r0[0], r0[1], r0[2], r0[3]); ctx.restore(); } return; }
       if (!nc) nc = KV._netCv = { c: KV.makeCanvas(W, H), key: '' };
       if (nc.c.width !== W || nc.c.height !== H) { nc.c.width = W; nc.c.height = H; }
-      var out = ctx; ctx = nc.c.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H);
-      var sc = getScratch(W, H), sx = sc.getContext('2d'); KV._scrOwner = 'net';
+      var out = ctx; ctx = nc.c.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0); if (nc.r) ctx.clearRect(nc.r[0], nc.r[1], nc.r[2], nc.r[3]); else if (nc.r !== null) ctx.clearRect(0, 0, W, H);
       var dd = view.dpr || 1, c0 = KV.s2w(view, 0, 0), c1 = KV.s2w(view, W / dd, H / dd), vp = [Math.min(c0[0], c1[0]), Math.min(c0[1], c1[1]), Math.max(c0[0], c1[0]), Math.max(c0[1], c1[1])];
-      function fillT(T) { T.each(vp, function (t) { if (t.fill) sx.fill(t.fill); }); }
-      function begin() { sx.setTransform(1, 0, 0, 1, 0, 0); sx.globalAlpha = 1; sx.globalCompositeOperation = 'source-over'; sx.clearRect(0, 0, W, H); KV.applyWorld(sx, view); sx.lineCap = 'round'; sx.lineJoin = 'round'; sx.setLineDash([]); }
-      function punch() { sx.globalCompositeOperation = 'destination-out'; sx.fillStyle = '#000'; fillT(holesAll); sx.globalCompositeOperation = 'source-over'; }
-      function flush() { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.drawImage(sc, 0, 0); ctx.restore(); }
+      var U = null; // the screen rectangle (device px) the net covers
+      function rectOf(b) {
+        if (!bbOk(b)) return null;
+        var x0 = Math.max(b[0], vp[0]), y0 = Math.max(b[1], vp[1]), x1 = Math.min(b[2], vp[2]), y1 = Math.min(b[3], vp[3]);
+        if (x0 > x1 || y0 > y1) return null;
+        var a = KV.w2s(view, x0, y0), c = KV.w2s(view, x1, y1), pad = 3;
+        var L0 = Math.max(0, Math.floor((Math.min(a[0], c[0]) - pad) * dd)), T0 = Math.max(0, Math.floor((Math.min(a[1], c[1]) - pad) * dd));
+        var L1 = Math.min(W, Math.ceil((Math.max(a[0], c[0]) + pad) * dd)), T1 = Math.min(H, Math.ceil((Math.max(a[1], c[1]) + pad) * dd));
+        return L1 > L0 && T1 > T0 ? [L0, T0, L1 - L0, T1 - T0] : null;
+      }
+      function join(q) { if (!q) return false; if (!U) U = q.slice(); else { var x1 = Math.max(U[0] + U[2], q[0] + q[2]), y1 = Math.max(U[1] + U[3], q[1] + q[3]); U[0] = Math.min(U[0], q[0]); U[1] = Math.min(U[1], q[1]); U[2] = x1 - U[0]; U[3] = y1 - U[1]; } return true; }
+      function fillT(T) { T.each(vp, function (t) { if (t.fill) ctx.fill(t.fill); }); }
+      // the layers go straight onto the net's own canvas, bottom to top; a drill goes through every layer, so the holes
+      // are punched once at the end instead of per layer through a scratch canvas (two full-screen copies fewer per layer)
+      KV.applyWorld(ctx, view); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.setLineDash([]); ctx.globalCompositeOperation = 'source-over';
       for (i = 0; i < ord.length; i++) {
         L = ord[i]; if (!L.visible) continue;
-        if (L.name === VIA) { if (hl.nv) { begin(); sx.fillStyle = dark ? '#fff' : '#141414'; sx.fill(hl.vias); sx.globalCompositeOperation = 'destination-out'; fillT(viaHoles); flush(); } continue; }
-        var hgx = hl.layers[L.name]; if (!hgx) continue;
-        begin(); sx.fillStyle = sx.strokeStyle = shade(L.color, dark ? 0.45 : -0.3);
-        if (hgx.zfill && o.zones !== false) { sx.globalAlpha = 0.6; sx.fill(hgx.zfill); sx.globalAlpha = 1; }
-        hgx.strokes.forEach(function (p) { sx.lineWidth = Math.max(p.w, 1.5 * minW); sx.stroke(p.path); });
-        sx.fill(hgx.fill); punch(); flush();
+        if (L.name === VIA) { if (hl.nv && join(rectOf(hl.vb))) { ctx.fillStyle = dark ? '#fff' : '#141414'; ctx.fill(hl.vias); } continue; }
+        var hgx = hl.layers[L.name]; if (!hgx || !join(rectOf(hgx.bb))) continue;
+        ctx.fillStyle = ctx.strokeStyle = shade(L.color, dark ? 0.45 : -0.3);
+        if (hgx.zfill && o.zones !== false) { ctx.globalAlpha = 0.6; ctx.fill(hgx.zfill); ctx.globalAlpha = 1; }
+        hgx.strokes.forEach(function (p) { ctx.lineWidth = Math.max(p.w, 1.5 * minW); ctx.stroke(p.path); });
+        ctx.fill(hgx.fill);
       }
-      nc.key = key; out.save(); out.setTransform(1, 0, 0, 1, 0, 0); out.globalAlpha = 1; out.drawImage(nc.c, 0, 0); out.restore();
+      if (U) { ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = '#000'; fillT(holesAll); fillT(viaHoles); ctx.globalCompositeOperation = 'source-over'; }
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      nc.key = key; nc.r = U;
+      if (U) { out.save(); out.setTransform(1, 0, 0, 1, 0, 0); out.globalAlpha = 1; out.drawImage(nc.c, U[0], U[1], U[2], U[3], U[0], U[1], U[2], U[3]); out.restore(); }
     };
     // opts: {zones, text, padNum, opacity (0..1), net (string|null), highlight: bbox|null}
     // The drawing is a list of steps (one per layer, then the highlighted net and the overlays) so that the screen can
@@ -9679,7 +9699,7 @@ KV.unzip = async function (buf, wanted) {
             if (++n % 4 === 0 && st.k < st.tl.length && KV.now() > dl) return out();
           }
           if (st.ph === 1) { if (L.cu) punch(); st.ph = 2; if (KV.now() > dl) return out(); }
-          if (o.text !== false) drawTexts(sx, view, st.g, L.color, W, H, o);
+          if (st.ph === 2) { if (o.text !== false) drawTexts(sx, view, st.g, L.color, W, H, o); st.ph = 3; if (KV.now() > dl) return out(); }
           if (st.direct) sx = scx; else flush(st.la * (L.cu ? st.aS : 1));
           st = null;
           return false;
@@ -11393,6 +11413,19 @@ KV.unzip = async function (buf, wanted) {
     }
     return false;
   }
+  function shapeHitsFill(P, bb, Z) {
+    var e = 1e-6, i, k, m, n;
+    for (i = 0; i < Z.length; i++) {
+      var q = Z[i];
+      for (k = 0; k < P.length; k++) for (m = 0; m < P[k].length; m++) if (G.inside(q, P[k][m][0], P[k][m][1])) return true;
+      for (n = 0; n < q.length; n++) {
+        var b1 = q[n], b2 = q[(n + 1) % q.length];
+        if (Math.max(b1[0], b2[0]) < bb[0] - e || Math.min(b1[0], b2[0]) > bb[2] + e || Math.max(b1[1], b2[1]) < bb[1] - e || Math.min(b1[1], b2[1]) > bb[3] + e) continue;
+        for (k = 0; k < P.length; k++) { var p = P[k]; for (m = 0; m < p.length; m++) if (G.dSegSeg(p[m], p[(m + 1) % p.length], b1, b2) <= e) return true; }
+      }
+    }
+    return false;
+  }
   function trackDist(p, s) { // distance from point to track centre line
     if (s.pts) { var d = Infinity; for (var k = 0; k + 1 < s.pts.length; k++) d = Math.min(d, G.dPtSeg(p, s.pts[k], s.pts[k + 1])); return d; }
     return G.dPtSeg(p, [s.x1, s.y1], [s.x2, s.y2]);
@@ -11401,7 +11434,12 @@ KV.unzip = async function (buf, wanted) {
     if (a.kind === 'zone' && b.kind === 'zone') return G.polyDist(a.polys, b.polys).d === 0;
     if (a.kind === 'zone') { var t = a; a = b; b = t; }
     var aa = anchors(a);
-    if (b.kind === 'zone') { for (var i = 0; i < aa.length; i++) if (ptNearPolys(aa[i], b.polys, 0)) return true; return false; }
+    if (b.kind === 'zone') {
+      for (var i = 0; i < aa.length; i++) if (ptNearPolys(aa[i], b.polys, 0)) return true;
+      // KiCad (CN_VISITOR::checkZoneItemConnection): a pad, via or track joins the zone when its copper shape collides with
+      // the fill, so a thermal-relief pad whose centre sits in the knock-out still connects through its spokes
+      return shapeHitsFill(a.polys, a.bb, b.polys);
+    }
     if (a.kind === 'track' || b.kind === 'track') {
       // a track joins whatever its end point lies on (KiCad: anchor inside the other's shape)
       var tr = a.kind === 'track' ? a : b, ot = tr === a ? b : a, ta = anchors(tr), oa = anchors(ot), k;
@@ -20522,7 +20560,7 @@ if (!KV.worker) {
   function countCorners(l, mask) { var c = 0; for (var i = 0; i + 2 < l.length; i++) if (angle(dirOf(seg(l[i], l[i + 1])), dirOf(seg(l[i + 1], l[i + 2]))) & mask) c++; return c; }
   function Placer(world, start, o) {
     o = o || {};
-    this.w = world; this.mode = o.mode || 'walkaround'; this.deadlineMs = o.budget || 0;
+    this.w = world; this.reachAlways = o.reachAlways !== false; this.mode = o.mode || 'walkaround'; this.deadlineMs = o.budget || 0;
     this.currentStart = start; this.pStart = start; this.head = []; this.tail = []; this.lastPEnd = null;
     this.initialDirection = D(0); this.direction = D(0);
     this.tracer = new Tracer(world.width, this.initialDirection); this.tracer.add(start);
@@ -20590,7 +20628,10 @@ if (!KV.worker) {
     if (wr.status[0] === ST_DONE) { wr.lines[0] = finish(0); lenCw = chainLen(wr.lines[0]); best = wr.lines[0]; }
     if (wr.status[1] === ST_DONE) { wr.lines[1] = finish(1); lenCcw = chainLen(wr.lines[1]); if (lenCcw < lenCw) best = wr.lines[1]; }
     var bestLen = Math.min(lenCw, lenCcw);
-    if (bestLen < hugC && best) return best;
+    // KiCad (rhWalkBase) takes a finished walk only when it is under 3x the straight line, and otherwise stops at the point
+    // of the walk nearest the cursor. Here a finished walk is always taken (the user's call: the track reaches the pen
+    // whenever there is a way there); the hug fallback below is kept for walks that did not get through.
+    if (best && (bestLen < hugC || this.reachAlways)) return best;
     var lCw = null, lCcw = null, dCw = IMAX, dCcw = IMAX;
     if (wr.status[0] !== ST_STUCK) { lCw = this.cursorDistMinimum(wr.lines[0], p, hug); if (lCw) dCw = eNorm(sub(p, lCw[lCw.length - 1])); }
     if (wr.status[1] !== ST_STUCK) { lCcw = this.cursorDistMinimum(wr.lines[1], p, hug); if (lCcw) dCcw = eNorm(sub(p, lCcw[lCcw.length - 1])); }
@@ -21607,9 +21648,13 @@ if (!KV.worker) {
       res.layer = S.layer; res.net = S.net; res.width = S.w;
       return res;
     }
-    api.move = function (pt) {
+    // opt.budget: more time for this one move (the pen at rest or lifted: the walk gets the time to find its way)
+    api.move = function (pt, opt) {
       if (!S.origin || S.done) return { segs: [], vias: [], shoved: [], ok: false, reason: '시작 안 함' };
-      var res = headFor(pt);
+      var b0 = S.budget, nb = opt && opt.budget > b0 ? opt.budget : 0;
+      if (nb) { S.budget = nb; if (S.placer) S.placer.deadlineMs = nb; }
+      try { var res = headFor(pt); }
+      finally { if (nb) { S.budget = b0; if (S.placer) S.placer.deadlineMs = b0; } }
       return preview(S.head, res);
     };
     function commit() {
@@ -21623,8 +21668,8 @@ if (!KV.worker) {
       S.head = null; S.trail = null; S.placer = null;
       return true;
     }
-    api.fix = function (pt) {
-      var res = pt ? api.move(pt) : preview(S.head, { ok: !!(S.head && S.head.ok) });
+    api.fix = function (pt, opt) {
+      var res = pt ? api.move(pt, opt) : preview(S.head, { ok: !!(S.head && S.head.ok) });
       // walkaround stopped in front of an obstacle: fix the legal part up to there (KiCad does the same)
       if (S.head && !S.head.ok && S.head.partial && S.partialFix && plen(S.head.pts) > S.w) { S.head.ok = true; S.head.snap = null; res.partialFixed = true; }
       if (!S.head || !S.head.ok) { res.fixed = false; return res; }
@@ -22042,8 +22087,8 @@ if (!KV.worker) {
       S.head = null;
       return true;
     }
-    api.fix = function (pt) {
-      var res = pt ? api.move(pt) : preview(S.head, { ok: !!(S.head && S.head.ok) });
+    api.fix = function (pt, opt) {
+      var res = pt ? api.move(pt, opt) : preview(S.head, { ok: !!(S.head && S.head.ok) });
       if (!S.head || !S.head.ok) { res.fixed = false; return res; }
       var end = S.head.end;
       commit();
@@ -27015,7 +27060,7 @@ if (!KV.worker) {
   // steps run a few per frame into a second canvas while the screen keeps showing the last drawing (moved/scaled to the new
   // view), and the two canvases swap when it is done: no frame waits for the whole board. SPREAD_MS is the drawing time a
   // frame may spend. A drawing after an edit still happens at once (so a new track never blinks).
-  var SPREAD_MS = 6, SPREAD_MIN = 45, job = null;
+  var SPREAD_MS = 6, SPREAD_MIN = 16, job = null; // a drawing that would itself miss a frame is spread
   function backCanvas() {
     var K = S.back;
     if (!K) K = S.back = { c: KV.makeCanvas(cv.width, cv.height) };
@@ -27929,7 +27974,7 @@ if (!KV.worker) {
     tool: 'select', sel: [], idx: null, doc: null,
     undo: [], redo: [],
     g: null, draft: null, cursor: null, press: null, lpFired: false, lastTap: null, lastDbl: 0,
-    pcb: { grid: 0.1, layer: 'F.Cu', width: 0.25, widthSet: false, clr: 0.127, via: 0.6, drill: 0.3, viaType: 'through', layer2: '', bend: '45', rmode: 'walkaround', dp: false, gLayer: '', gWidth: 0.15, tLayer: '', tSize: 1 },
+    pcb: { grid: 0.1, layer: 'F.Cu', width: 0.25, widthSet: false, clr: 'rules', via: 0.6, drill: 0.3, viaType: 'through', layer2: '', bend: '45', rmode: 'walkaround', dp: false, gLayer: '', gWidth: 0.15, tLayer: '', tSize: 1 },
     rt: null,
     sch: { grid: 1.27, bend: '90' },
     keep: true, lib: null
@@ -28117,6 +28162,8 @@ if (!KV.worker) {
     // board files first (cheap), schematic files last; one rebuild of the sheet list is enough
     recs.slice().sort(function (a, b) { return (a.kind === 'pcb' ? 0 : 1) - (b.kind === 'pcb' ? 0 : 1); }).forEach(function (r) { refresh(r, t); });
     if (cur && S.cur && UI.keyOf(S.cur) !== cur) { var d = S.docs.filter(function (x) { return UI.keyOf(x) === cur; })[0]; if (d) UI.setDoc(d); }
+    // the edit made the router's obstacle world stale: rebuild it while the hand is idle, not on the next stroke's first move
+    warmSoon();
   }
   function entryAlive(u) { return (u.recs || [u.rec]).every(function (r) { return S.files.indexOf(r) >= 0; }); }
   function sheetCount(list) { var n = 0; for (var i = 1; i < list.length; i++) if (list[i] instanceof Array && list[i][0] === 'sheet') n++; return n; }
@@ -28381,7 +28428,7 @@ if (!KV.worker) {
   function routeOpts(e) {
     var o = { rules: routeRules(), mode: ES.pcb.rmode, posture: ES.pcb.bend === '90' ? '90' : '45', layer: ES.pcb.layer, snapRadius: e ? tolW(e) * 1.4 : 0.3, maxDetour: 2.2, partialFix: true };
     if (ES.pcb.widthSet) o.width = ES.pcb.width;
-    if (typeof ES.pcb.clr === 'number' && ES.pcb.clr > 0) o.clearance = ES.pcb.clr; // routing clearance (default 0.127 mm; 'rules' = the board's net classes)
+    if (typeof ES.pcb.clr === 'number' && ES.pcb.clr > 0) o.clearance = ES.pcb.clr; // a fixed routing clearance the user picked; default 'rules' = the board's net classes
     if (ES.pcb.viaSet) { o.viaSize = ES.pcb.via; o.viaDrill = ES.pcb.drill; }
     o.viaType = ES.pcb.viaType || 'through';
     if (ES.pcb.dp) { o.diffPair = true; o.pro = proDru()[0]; } // 차동쌍: sizes from the net class (diff_pair_width / gap)
@@ -28609,11 +28656,28 @@ if (!KV.worker) {
       return;
     }
     S.pendW = null; S.rq = tq; routeMove(wq); S.rc = (window.performance || Date).now() - tq;
+    restRefine(g, wq);
+  }
+  // The router gets a short time per pen move, which is not always enough to find the way round a cluster of pads.
+  // When the head did not reach the pen and the pen then rests, the same point is routed once more with more time,
+  // so the track reaches the pen wherever there is a way (it stops in front of an obstacle only when there is none).
+  var REST_MS = 70, REST_BUDGET = 60, UP_BUDGET = 80;
+  function restRefine(g, w) {
+    var S = g.S; if (!S) return;
+    clearTimeout(S.restT); S.restT = 0;
+    var r = ES.rt && ES.rt.res; if (!r || r.ok) return;
+    S.restT = setTimeout(function () {
+      S.restT = 0;
+      if (!ES.rt || ES.g !== g || ES.rt.s.state().done || S.pendW || ES.rt.cur !== w) return;
+      var res = ES.rt.s.move(guideSnap(w, g.e), { budget: REST_BUDGET });
+      if (ES.g === g) routeShow(res);
+    }, REST_MS);
   }
   // Pen up: the track ends where the pen ended. Candidates, tried in order until the router accepts one: a target the pen
   // is on, the pen point laid on a 0/45/90° line from the last corner when that moves it only a hair, the pen point
   // itself. A correction that the router refuses never stops the track: the next candidate is tried.
   function strokeUp(g, w) {
+    if (g.S && g.S.restT) { clearTimeout(g.S.restT); g.S.restT = 0; }
     if (!ES.rt) return;
     var s = ES.rt.s, A0 = (g.S && g.S.A) || s.state().tip, mg = magnet(w, g.e || null), wd = s.state().width || 0.25, tl = tolW(g.e);
     var raw = mg.snap ? null : pcbSnap(w, g.e || null, s.state().layer), cands = [];
@@ -28627,7 +28691,7 @@ if (!KV.worker) {
     }
     var res = null, used = null;
     for (var ci = 0; ci < cands.length; ci++) {
-      s.move(cands[ci]); res = s.fix(cands[ci]);
+      var mr = s.move(cands[ci], { budget: UP_BUDGET }); res = s.fix(); if (!res.reason) res.reason = mr.reason; // fix() keeps the head just routed
       if (res.fixed) { used = cands[ci]; break; }
     }
     if (used) { routeShow(res); routeFinish(); buzz(res.done || used.snap ? 'complete' : 'align', used); if (res.partialFixed) status('막힌 곳 앞까지 배선함'); return; }
@@ -28911,6 +28975,8 @@ if (!KV.worker) {
     ctx.restore();
     rt.tgShown = { pads: tg.pads.length, rats: tg.rats.length };
   }
+  // track width back to the net class (KiCad's default: use the net class width)
+  function routeWidthAuto() { ES.pcb.widthSet = false; status('배선 폭: 넷클래스'); buildBar(); return true; }
   // track width: the next route, and the route being drawn when the router can change it (whole unfinished route)
   function routeWidth(v) {
     v = +v; if (!(v > 0)) return false;
@@ -28925,16 +28991,22 @@ if (!KV.worker) {
     buildBar();
     return true;
   }
-  // routing clearance: a fixed value (default 0.127 mm) or 'rules' (the board's net classes and DRC rules); kept on this device
+  // routing clearance: 'rules' (default) or a fixed value (the board's net classes and DRC rules); kept on this device
   var CLRS = [0.1, 0.127, 0.15, 0.2, 0.25, 'rules'];
-  try { var svClr = localStorage.getItem('kv.clr'); if (svClr === 'rules') ES.pcb.clr = 'rules'; else if (svClr && +svClr > 0) ES.pcb.clr = +svClr; } catch (err) { /* private mode */ }
+  // default: the board's net classes, like KiCad. A value picked before this default existed ('kv.clr') is dropped once.
+  try { var svClr = localStorage.getItem('kv.clr2'); if (svClr === 'rules') ES.pcb.clr = 'rules'; else if (svClr && +svClr > 0) ES.pcb.clr = +svClr; localStorage.removeItem('kv.clr'); } catch (err) { /* private mode */ }
   function routeClearance(v) {
     if (v !== 'rules' && !(+v > 0)) return false;
     ES.pcb.clr = v === 'rules' ? 'rules' : +v;
-    try { localStorage.setItem('kv.clr', String(ES.pcb.clr)); } catch (err) { /* */ }
-    status(ES.pcb.clr === 'rules' ? '간격: 보드 규칙' + (ES.rt ? ' — 다음 배선부터' : '') : '간격 ' + fmt(ES.pcb.clr) + ' mm' + (ES.rt ? ' — 다음 배선부터' : ''));
+    try { localStorage.setItem('kv.clr2', String(ES.pcb.clr)); } catch (err) { /* */ }
+    status(ES.pcb.clr === 'rules' ? '간격: 넷클래스' + (ES.rt ? ' — 다음 배선부터' : '') : '간격 ' + fmt(ES.pcb.clr) + ' mm' + (ES.rt ? ' — 다음 배선부터' : ''));
     warmRouter(); buildBar();
     return true;
+  }
+  // the Default net class values the router uses when nothing was picked (shown beside '보드 규칙' / '자동')
+  function classVals() {
+    try { var R = routeRules(), c = R && R.classes && (R.classes.Default || R.classes[Object.keys(R.classes)[0]]); if (c) return { clearance: Math.max(c.clearance, R.min && R.min.min_clearance || 0), width: c.track_width }; } catch (err) { /* */ }
+    return null;
   }
   // widths to offer: the board setup's track width list (.kicad_pro), the net classes, the current one, and common sizes
   function trackWidths() {
@@ -29942,7 +30014,7 @@ if (!KV.worker) {
         var wi = numIn(ES.rt ? ES.rt.s.state().width : ES.pcb.width, function (v) { ES.pcb.width = v; ES.pcb.widthSet = true; if (ES.rt) status('폭은 다음 배선부터 ' + fmt(v) + ' mm'); });
         if (!ES.pcb.widthSet && !ES.rt) { wi.value = ''; wi.placeholder = '자동'; }
         opts.appendChild(optLabel('폭', wi));
-        opts.appendChild(optLabel('간격', selectEl(CLRS.map(String), String(ES.pcb.clr), function (v) { routeClearance(v === 'rules' ? 'rules' : +v); }, CLRS.map(function (c) { return c === 'rules' ? '보드 규칙' : fmt(c); }))));
+        opts.appendChild(optLabel('간격', selectEl(CLRS.map(String), String(ES.pcb.clr), function (v) { routeClearance(v === 'rules' ? 'rules' : +v); }, CLRS.map(function (c) { return c === 'rules' ? '넷클래스' : fmt(c); }))));
         opts.appendChild(optLabel('꺾기', selectEl(['45', '90'], ES.pcb.bend === '90' ? '90' : '45', function (v) { ES.pcb.bend = v; UI.render(); }, ['45°', '직각'])));
         if (cu.length > 2) opts.appendChild(optLabel('비아', selectEl(VIA_TYPES, ES.pcb.viaType || 'through', function (v) { ES.pcb.viaType = v; }, VIA_KO)));
         opts.appendChild(button('비아 (V)', switchLayer));
@@ -30020,7 +30092,7 @@ if (!KV.worker) {
   EDIT.dialog = dialog; EDIT.button = button; EDIT.ask = ask; EDIT.curRec = curRec; EDIT.refresh = refresh; EDIT.download = download; EDIT.buildBar = buildBar;
   EDIT.guideSnap = guideSnap; EDIT.snapPt = snapPt; EDIT.gridOrigin = gridOrg; EDIT.isLocked = isLocked; EDIT.center = center; EDIT.itemsOf = itemsOf; EDIT.withGroups = withGroups; EDIT.selNodes = selNodes; EDIT.cancelDraft = cancelDraft; EDIT.isFpEdit = function () { return !!fpEd(); }; EDIT.isSymEdit = function () { return !!symEd(); };
   EDIT.routeRules = routeRules; EDIT.proDru = proDru;
-  EDIT.route = { start: routeStart, move: routeMove, fix: routeFix, finish: routeFinish, cancel: routeCancel, via: routeVia, undoLeg: routeUndoLeg, width: routeWidth, widths: trackWidths, clearance: routeClearance, clearances: function () { return CLRS.slice(); }, clr: function () { return ES.pcb.clr; } };
+  EDIT.route = { start: routeStart, move: routeMove, fix: routeFix, finish: routeFinish, cancel: routeCancel, via: routeVia, undoLeg: routeUndoLeg, width: routeWidth, widthAuto: routeWidthAuto, widths: trackWidths, clearance: routeClearance, clearances: function () { return CLRS.slice(); }, clr: function () { return ES.pcb.clr; }, classVals: classVals };
   EDIT.toolLabel = function (t) {
     var ks = Object.keys(btnEls);
     for (var i = 0; i < ks.length; i++) { var o = btnEls[ks[i]]; if (o.b.tool === t) return String(o.el.textContent || '').split(' · ')[0].trim() || t; }
@@ -33902,6 +33974,7 @@ if (!KV.worker) {
       if (s.rt) { var n0 = s.rt.s.state().legs; EDIT.route.via(to || null); after(); var ok = s.rt && s.rt.s.state().legs > n0; if (ok) markVia(n0); toast(ok ? '비아 · ' + curLayer() + ' · 세 손가락 탭이면 취소' : '여기에는 비아를 놓을 수 없음'); return 'via:' + (ok ? curLayer() : 'none'); }
       once('via'); after(); toast('비아 놓을 곳을 펜으로 누르기 · 세 손가락 탭이면 취소'); return 'tool:' + ES().tool;
     },
+    widthAuto: function () { if (EDIT.route.widthAuto) EDIT.route.widthAuto(); after(); return 'width:auto'; },
     width: function (w) { var r = EDIT.route.width(w) ? 'width:' + curWidth() : 'width:none'; after(); return r; },
     clearance: function (c) { EDIT.route.clearance(c); after(); return 'clearance:' + EDIT.route.clr(); },
     prev: function () { EDIT.prevTool(); after(); return 'tool:' + ES().tool; },
@@ -33977,13 +34050,16 @@ if (!KV.worker) {
         if (rt && cu.length > 2) { sub('비아 → 층', cu.filter(function (n) { return n !== L; }).map(function (n) { return ['◎', n, '', false, function () { act('via', n); }]; })); return; }
         act('via');
       });
-      item(m, '━', '배선 두께', fmtW(curWidth()), false, function () {
+      var cv = EDIT.route.classVals ? EDIT.route.classVals() : null, autoW = !s.rt && !s.pcb.widthSet;
+      item(m, '━', '배선 두께', autoW ? '넷클래스' + (cv ? ' · ' + fmtW(cv.width) : '') : fmtW(curWidth()), false, function () {
         var cw = curWidth();
-        sub('배선 두께', EDIT.route.widths().map(function (w) { return ['━', fmtW(w), '', Math.abs(w - cw) < 1e-6, function () { act('width', w); }]; }));
+        var rows = EDIT.route.widths().map(function (w) { return ['━', fmtW(w), '', !autoW && Math.abs(w - cw) < 1e-6, function () { act('width', w); }]; });
+        if (!s.rt) rows.unshift(['━', '넷클래스' + (cv ? ' (' + fmtW(cv.width) + ')' : ''), '', autoW, function () { act('widthAuto'); }]);
+        sub('배선 두께', rows);
       });
       var cc = EDIT.route.clr();
-      item(m, '↔', '배선 간격', cc === 'rules' ? '보드 규칙' : fmtW(cc), false, function () {
-        sub('배선 간격', EDIT.route.clearances().map(function (c) { return ['↔', c === 'rules' ? '보드 규칙' : fmtW(c), '', c === cc, function () { act('clearance', c); }]; }));
+      item(m, '↔', '배선 간격', cc === 'rules' ? '넷클래스' + (cv ? ' · ' + fmtW(cv.clearance) : '') : fmtW(cc), false, function () {
+        sub('배선 간격', EDIT.route.clearances().map(function (c) { return ['↔', c === 'rules' ? '넷클래스' + (cv ? ' (' + fmtW(cv.clearance) + ')' : '') : fmtW(c), '', c === cc, function () { act('clearance', c); }]; }));
       });
       item(m, '▱', '구역 그리기', '구리 존 모서리 찍기', s.tool === 'zone', function () { act('zone'); });
       item(m, '▦', '구역 채우기', (EDIT.state.sel || []).some(function (n) { return n[0] === 'zone'; }) ? '고른 구역만' : '보드의 모든 구역', false, function () { act('zfill'); });
@@ -34930,7 +35006,7 @@ if (!KV.worker) {
 })();
 }
 })();
-if (typeof window !== 'undefined' && typeof document !== 'undefined') { window.KV_BUILD = '5187d41de9a0'; if ('serviceWorker' in navigator && location.protocol !== 'file:') { window.addEventListener('load', function () { var had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function (e) { console.warn('offline cache off', e); }); navigator.serviceWorker.addEventListener('controllerchange', function () { if (!had) return; var n = document.createElement('div'); n.id = 'kvupd'; n.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99999;background:#fff;border:1px solid #999;border-radius:8px;padding:8px 12px;font:14px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.15)'; n.textContent = '새 버전 · New version — '; var b = document.createElement('button'); b.textContent = '다시 불러오기 · Reload'; b.style.cssText = 'min-height:36px;margin-left:6px'; b.onclick = function () { location.reload(); }; n.appendChild(b); document.body.appendChild(n); }); }); } }
+if (typeof window !== 'undefined' && typeof document !== 'undefined') { window.KV_BUILD = 'd799b380e52f'; if ('serviceWorker' in navigator && location.protocol !== 'file:') { window.addEventListener('load', function () { var had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function (e) { console.warn('offline cache off', e); }); navigator.serviceWorker.addEventListener('controllerchange', function () { if (!had) return; var n = document.createElement('div'); n.id = 'kvupd'; n.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99999;background:#fff;border:1px solid #999;border-radius:8px;padding:8px 12px;font:14px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.15)'; n.textContent = '새 버전 · New version — '; var b = document.createElement('button'); b.textContent = '다시 불러오기 · Reload'; b.style.cssText = 'min-height:36px;margin-left:6px'; b.onclick = function () { location.reload(); }; n.appendChild(b); document.body.appendChild(n); }); }); } }
 
 </script>
 </body>

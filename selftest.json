@@ -1,0 +1,34 @@
+{
+  "app" : true,
+  "build" : "d799b380e52f",
+  "chooseFlip" : "layer:B.Cu",
+  "doc" : "pcb",
+  "errList" : [
+
+  ],
+  "errors" : 0,
+  "href" : "kicad:\/\/app\/index.html",
+  "idb" : true,
+  "libindex" : 7573216,
+  "menu" : "chooser:11",
+  "native" : true,
+  "opened" : 1,
+  "pageZoom" : 1,
+  "pageZoomMax" : 1,
+  "palette" : "palette:17",
+  "paletteShown" : true,
+  "pencilTap" : "eraser:on",
+  "pencilTap2" : "eraser:off",
+  "pinchOff" : true,
+  "reason" : "ready",
+  "roll" : "rotated:90",
+  "saved" : [
+    "saved.kicad_pcb"
+  ],
+  "shared" : "ok",
+  "slim" : true,
+  "toolBefore" : "select",
+  "ua" : "Mozilla\/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit\/605.1.15 (KHTML, like Gecko)",
+  "viewport" : "width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover",
+  "waited" : 3342
+}
